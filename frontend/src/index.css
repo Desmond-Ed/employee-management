@@ -1,0 +1,437 @@
+/* ---------------------------------------------------------------------
+   Design tokens — a "personnel ledger" visual language, not a generic
+   SaaS dashboard template. This is an internal tool people use daily
+   to manage records (employees, attendance, payroll, leave), so the
+   palette and type system lean into record-keeping: a warm, cool-paper
+   background (not the common cream+terracotta AI-dashboard default),
+   a deep pine-teal as the primary mark (not the common indigo/purple),
+   and a monospace face for anything tabular (codes, currency, dates)
+   to make scanning records fast.
+
+   Signature element: the "role tab" — a small colored bracket + label
+   that appears in the sidebar and next to the page title, one distinct
+   color per role (Admin / HR / Employee). It's not decoration: it's
+   the same "role comes from the account, never selected" idea the
+   whole backend enforces, made visible — you always know which
+   workspace you're looking at. See AppLayout.jsx.
+   --------------------------------------------------------------------- */
+:root {
+  --ink: #1b1e27;
+  --ink-soft: #5b6169;
+  --paper: #eef1ef;
+  --surface: #ffffff;
+  --rule: #dbdfdc;
+  --rule-soft: #e7eae7;
+
+  --ledger: #1f5c52; /* Admin */
+  --ledger-soft: rgba(31, 92, 82, 0.09);
+  --amber: #a3690f; /* HR */
+  --amber-soft: rgba(163, 105, 15, 0.1);
+  --slate: #33546f; /* Employee */
+  --slate-soft: rgba(51, 84, 111, 0.09);
+  --rose: #9c3a33; /* errors / rejected / blocked */
+  --rose-soft: rgba(156, 58, 51, 0.09);
+
+  --font-display: "Fraunces", Georgia, serif;
+  --font-body: "Inter", system-ui, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Consolas, monospace;
+
+  --shadow-card: 0 1px 2px rgba(27, 30, 39, 0.04), 0 1px 1px rgba(27, 30, 39, 0.03);
+
+  color-scheme: light;
+  color: var(--ink);
+  background: var(--paper);
+  font: 15px/1.5 var(--font-body);
+  font-synthesis: none;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+}
+
+* { box-sizing: border-box; }
+
+body { margin: 0; }
+
+#root { min-height: 100svh; }
+
+h1, h2, h3 {
+  font-family: var(--font-display);
+  font-weight: 600;
+  color: var(--ink);
+  margin: 0;
+}
+
+p { margin: 0; }
+
+a { color: inherit; }
+
+button, input {
+  font-family: inherit;
+  font-size: inherit;
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--ledger);
+  outline-offset: 2px;
+}
+
+.mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+
+/* --- Role accent utility: three named workspaces, one accent each --- */
+.role-admin    { --role: var(--ledger); --role-soft: var(--ledger-soft); }
+.role-hr       { --role: var(--amber);  --role-soft: var(--amber-soft); }
+.role-employee { --role: var(--slate);  --role-soft: var(--slate-soft); }
+
+/* --- App shell: fixed-width ledger-style sidebar + content column --- */
+.app-shell {
+  display: flex;
+  min-height: 100svh;
+}
+
+.app-sidebar {
+  width: 232px;
+  flex-shrink: 0;
+  background: var(--surface);
+  border-right: 1px solid var(--rule);
+  display: flex;
+  flex-direction: column;
+  padding: 28px 20px;
+  position: sticky;
+  top: 0;
+  height: 100svh;
+}
+
+.app-wordmark {
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  margin-bottom: 4px;
+}
+
+.app-wordmark span { color: var(--role, var(--ledger)); }
+
+.app-tagline {
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+  margin-bottom: 28px;
+}
+
+.role-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--role);
+  background: var(--role-soft);
+  border-left: 3px solid var(--role);
+  padding: 5px 10px 5px 8px;
+  border-radius: 0 3px 3px 0;
+  width: fit-content;
+}
+
+.sidebar-identity {
+  margin-top: auto;
+  padding-top: 20px;
+  border-top: 1px solid var(--rule-soft);
+}
+
+.sidebar-identity .name {
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.sidebar-identity .email {
+  font-size: 12px;
+  color: var(--ink-soft);
+  margin-top: 2px;
+}
+
+.logout-btn {
+  margin-top: 14px;
+  background: none;
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  padding: 7px 12px;
+  font-size: 13px;
+  cursor: pointer;
+  color: var(--ink-soft);
+  transition: border-color 0.15s ease, color 0.15s ease;
+}
+
+.logout-btn:hover {
+  border-color: var(--role, var(--ink-soft));
+  color: var(--ink);
+}
+
+.app-main {
+  flex: 1;
+  min-width: 0;
+  padding: 40px 48px 64px;
+}
+
+.page-header {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+  margin-bottom: 32px;
+  animation: rise 0.4s ease both;
+}
+
+.page-header h1 {
+  font-size: 26px;
+}
+
+.page-header .role-tab {
+  transform: translateY(-2px);
+}
+
+@keyframes rise {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* --- Stat tiles --- */
+.stat-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 14px;
+  margin-bottom: 36px;
+}
+
+.stat-tile {
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  padding: 16px 18px;
+  box-shadow: var(--shadow-card);
+}
+
+.stat-tile .label {
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+  margin-bottom: 8px;
+}
+
+.stat-tile .value {
+  font-family: var(--font-mono);
+  font-size: 26px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+/* --- Sections --- */
+.section {
+  margin-bottom: 32px;
+}
+
+.section-label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+  margin-bottom: 12px;
+}
+
+.section-label::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--rule);
+}
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  box-shadow: var(--shadow-card);
+}
+
+.ledger-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 11px 16px;
+  border-bottom: 1px solid var(--rule-soft);
+  font-size: 13.5px;
+}
+
+.ledger-row:last-child { border-bottom: none; }
+
+.ledger-row .primary { font-weight: 500; }
+.ledger-row .secondary { color: var(--ink-soft); font-size: 12.5px; }
+
+.bar-track {
+  flex: 1;
+  height: 6px;
+  background: var(--rule-soft);
+  border-radius: 3px;
+  overflow: hidden;
+  margin: 0 12px;
+}
+
+.bar-fill {
+  height: 100%;
+  background: var(--role, var(--ledger));
+  border-radius: 3px;
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  padding: 2px 8px;
+  border-radius: 10px;
+}
+
+.badge-draft, .badge-pending { background: var(--rule-soft); color: var(--ink-soft); }
+.badge-processing, .badge-processed { background: var(--amber-soft); color: var(--amber); }
+.badge-paid, .badge-approved { background: var(--ledger-soft); color: var(--ledger); }
+.badge-rejected { background: var(--rose-soft); color: var(--rose); }
+
+.empty-state {
+  padding: 28px 16px;
+  text-align: center;
+  color: var(--ink-soft);
+  font-size: 13px;
+}
+
+/* --- Login page --- */
+.auth-shell {
+  min-height: 100svh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--paper);
+  padding: 20px;
+}
+
+.auth-card {
+  width: 100%;
+  max-width: 380px;
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: 10px;
+  box-shadow: var(--shadow-card);
+  padding: 36px 32px 32px;
+  animation: rise 0.4s ease both;
+}
+
+.auth-wordmark {
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+
+.auth-wordmark span { color: var(--ledger); }
+
+.auth-subtitle {
+  font-size: 13px;
+  color: var(--ink-soft);
+  margin-bottom: 28px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 16px;
+}
+
+.field label {
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+}
+
+.field input {
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  padding: 10px 12px;
+  font-size: 14px;
+  background: var(--paper);
+  transition: border-color 0.15s ease;
+}
+
+.field input:focus-visible {
+  border-color: var(--ledger);
+  outline: none;
+  box-shadow: 0 0 0 3px var(--ledger-soft);
+}
+
+.auth-error {
+  background: var(--rose-soft);
+  color: var(--rose);
+  border-radius: 6px;
+  padding: 9px 12px;
+  font-size: 13px;
+  margin-bottom: 16px;
+}
+
+.auth-submit {
+  width: 100%;
+  background: var(--ledger);
+  color: #fff;
+  border: none;
+  border-radius: 6px;
+  padding: 11px;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.auth-submit:hover { background: #194a42; }
+.auth-submit:disabled { opacity: 0.6; cursor: default; }
+
+/* --- Unauthorized / generic centered message page --- */
+.center-page {
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  text-align: center;
+  padding: 20px;
+}
+
+.center-page p { color: var(--ink-soft); max-width: 32ch; }
+
+@media (max-width: 720px) {
+  .app-shell { flex-direction: column; }
+  .app-sidebar {
+    width: 100%;
+    height: auto;
+    position: static;
+    flex-direction: row;
+    align-items: center;
+    padding: 14px 16px;
+    gap: 16px;
+  }
+  .app-wordmark, .app-tagline { display: none; }
+  .sidebar-identity { margin-top: 0; padding-top: 0; border-top: none; margin-left: auto; text-align: right; }
+  .app-main { padding: 24px 20px 48px; }
+}
