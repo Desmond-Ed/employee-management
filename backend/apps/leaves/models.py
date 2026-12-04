@@ -64,7 +64,12 @@ class Leave(models.Model):
         # Model-level clean() is the defense-in-depth layer here (same
         # pattern as Attendance.clean()); the view/serializer does the
         # same check up front for a clean 400.
-        if self.employee_id and self.start_date and self.end_date:
+        if (
+            self.status in (self.Status.PENDING, self.Status.APPROVED)
+            and self.employee_id
+            and self.start_date
+            and self.end_date
+        ):
             overlapping = (
                 Leave.objects.filter(
                     employee_id=self.employee_id,

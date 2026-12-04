@@ -124,3 +124,13 @@ class RefreshTokenBlacklistTests(APITestCase):
         reused = self.client.post("/api/v1/auth/refresh/", {"refresh": original_refresh})
         self.assertEqual(reused.status_code, 401)
         self.assertEqual(reused.data["detail"], "Token is blacklisted")
+
+
+class SuperuserRoleTests(APITestCase):
+    def test_create_superuser_defaults_role_to_admin(self):
+        su = User.objects.create_superuser(
+            username="root", email="root@test.com", password="Xk9#mQp2vR7z"
+        )
+        self.assertEqual(su.role, User.Role.ADMIN)
+        self.assertTrue(su.is_superuser)
+        self.assertTrue(su.is_staff)

@@ -442,3 +442,103 @@ class LeaveBalanceEndpointTests(APITestCase):
         self.client.force_authenticate(user=self.hr)
         resp = self.client.get(f"/api/v1/leaves/balance/?employee={self.employee.id}&year=abc")
         self.assertEqual(resp.status_code, 400)
+
+    def test_unicode_digit_query_params_get_clean_400_not_500(self):
+        self.client.force_authenticate(user=self.hr)
+        resp = self.client.get("/api/v1/leaves/balance/?employee=\u00b2")
+        self.assertEqual(resp.status_code, 400)
+        resp_yr = self.client.get(f"/api/v1/leaves/balance/?employee={self.employee.id}&year=\u00b2")
+        self.assertEqual(resp_yr.status_code, 400)
+
+
+class LeaveHardeningTests(APITestCase):
+    def setUp(self):
+        self.dept = Department.objects.create(name="Engineering", budget=100000)
+        self.employee, self.emp_user = _make_employee_with_user("EMP001", "e1@test.com", self.dept)
+        self.admin = User.objects.create_user(
+            username="admin", email="admin@test.com", password="pw12345", role=User.Role.ADMIN
+        )
+        self.hr = User.objects.create_user(
+            username="hr", email="hr@test.com", password="pw12345", role=User.Role.HR
+        )
+
+    def test_failed_approve_does_not_persist_stray_zero_balance_row(self):
+        leave = Leave.objects.create(
+            employee=self.employee,
+            leave_type=Leave.LeaveType.SICK,
+            start_date=date(2026, 6, 1),
+            end_date=date(2026, 6, 2),
+        )
+        self.client.force_authenticate(user=self.hr)
+        resp = self.client.patch(f"/api/v1/leaves/{leave.id}/approve/")
+        self.assertEqual(resp.status_code, 400)
+        self.assertFalse(
+            LeaveBalance.objects.filter(
+                employee=self.employee, leave_type=Leave.LeaveType.SICK, year=2026
+            ).exists()
+        )
+
+    def test_admin_patch_invalid_dates_returns_400_not_500(self):
+        leave = Leave.objects.create(
+            employee=self.employee,
+            leave_type=Leave.LeaveType.CASUAL,
+            start_date=date(2026, 7, 10),
+            end_date=date(2026, 7, 12),
+        )
+        self.client.force_authenticate(user=self.admin)
+        resp = self.client.patch(
+            f"/api/v1/leaves/{leave.id}/",
+            {"start_date": "2026-07-15", "end_date": "2026-07-10"},
+            format="json",
+        )
+        self.assertEqual(resp.status_code, 400)
+
+    def test_admin_cannot_patch_or_delete_approved_leave(self):
+        LeaveBalance.objects.create(
+            employee=self.employee, leave_type=Leave.LeaveType.CASUAL, year=2026,
+            allocated_days=Decimal("10.0"), used_days=Decimal("0.0"),
+        )
+        leave = Leave.objects.create(
+            employee=self.employee,
+            leave_type=Leave.LeaveType.CASUAL,
+            start_date=date(2026, 8, 1),
+            end_date=date(2026, 8, 2),
+        )
+        self.client.force_authenticate(user=self.admin)
+        self.assertEqual(self.client.patch(f"/api/v1/leaves/{leave.id}/approve/").status_code, 200)
+        patch_resp = self.client.patch(
+            f"/api/v1/leaves/{leave.id}/", {"end_date": "2026-08-05"}, format="json"
+        )
+        self.assertEqual(patch_resp.status_code, 400)
+        del_resp = self.client.delete(f"/api/v1/leaves/{leave.id}/")
+        self.assertEqual(del_resp.status_code, 400)
+
+    def test_rejected_leave_can_be_saved_even_if_new_leave_overlaps(self):
+        rejected = Leave.objects.create(
+            employee=self.employee,
+            leave_type=Leave.LeaveType.CASUAL,
+            start_date=date(2026, 9, 1),
+            end_date=date(2026, 9, 2),
+            status=Leave.Status.REJECTED,
+        )
+        Leave.objects.create(
+            employee=self.employee,
+            leave_type=Leave.LeaveType.CASUAL,
+            start_date=date(2026, 9, 1),
+            end_date=date(2026, 9, 2),
+            status=Leave.Status.PENDING,
+        )
+        rejected.reason = "Updated note"
+        rejected.save()  # must not raise ValidationError
+
+    def test_hr_and_employee_cannot_manually_delete_leave(self):
+        leave = Leave.objects.create(
+            employee=self.employee,
+            leave_type=Leave.LeaveType.CASUAL,
+            start_date=date(2026, 10, 1),
+            end_date=date(2026, 10, 2),
+        )
+        self.client.force_authenticate(user=self.hr)
+        self.assertEqual(self.client.delete(f"/api/v1/leaves/{leave.id}/").status_code, 403)
+        self.client.force_authenticate(user=self.emp_user)
+        self.assertEqual(self.client.delete(f"/api/v1/leaves/{leave.id}/").status_code, 403)

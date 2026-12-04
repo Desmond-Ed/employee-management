@@ -48,6 +48,31 @@ class LeaveViewSet(viewsets.ModelViewSet):
         response.data = LeaveSerializer(leave).data
         return response
 
+    def update(self, request, *args, **kwargs):
+        leave_pk = self.get_object().pk
+        with transaction.atomic():
+            leave = Leave.objects.select_for_update().get(pk=leave_pk)
+            if leave.status == Leave.Status.APPROVED:
+                return Response(
+                    {"detail": "Approved leave requests cannot be edited directly."}, status=400
+                )
+            partial = kwargs.pop("partial", False)
+            serializer = self.get_serializer(leave, data=request.data, partial=partial)
+            serializer.is_valid(raise_exception=True)
+            self.perform_update(serializer)
+            return Response(serializer.data)
+
+    def destroy(self, request, *args, **kwargs):
+        leave_pk = self.get_object().pk
+        with transaction.atomic():
+            leave = Leave.objects.select_for_update().get(pk=leave_pk)
+            if leave.status == Leave.Status.APPROVED:
+                return Response(
+                    {"detail": "Approved leave requests cannot be deleted directly."}, status=400
+                )
+            leave.delete()
+        return Response(status=204)
+
     # ------------------------------------------------------------------
     # Employee self-service
     # ------------------------------------------------------------------
@@ -63,13 +88,17 @@ class LeaveViewSet(viewsets.ModelViewSet):
 
     @action(detail=True, methods=["patch"])
     def cancel(self, request, pk=None):
-        leave = self.get_object()  # has_object_permission already checked ownership
-        if leave.status != Leave.Status.PENDING:
-            return Response(
-                {"detail": "Only pending leave requests can be cancelled."}, status=400
-            )
-        leave.status = Leave.Status.CANCELLED
-        leave.save(update_fields=["status"])
+        leave_pk = self.get_object().pk  # has_object_permission already checked ownership
+        with transaction.atomic():
+            leave = Leave.objects.select_for_update().select_related(
+                "employee", "employee__department", "approved_by"
+            ).get(pk=leave_pk)
+            if leave.status != Leave.Status.PENDING:
+                return Response(
+                    {"detail": "Only pending leave requests can be cancelled."}, status=400
+                )
+            leave.status = Leave.Status.CANCELLED
+            leave.save(update_fields=["status"])
         return Response(LeaveSerializer(leave).data)
 
     # ------------------------------------------------------------------
@@ -102,18 +131,22 @@ class LeaveViewSet(viewsets.ModelViewSet):
             # Flagging it here since it changes what "approve" does for one
             # of the four leave types.
             if leave.leave_type != Leave.LeaveType.UNPAID:
-                balance, _ = LeaveBalance.objects.select_for_update().get_or_create(
-                    employee=leave.employee,
-                    leave_type=leave.leave_type,
-                    year=leave.start_date.year,
-                    defaults={"allocated_days": 0, "used_days": 0},
+                balance = (
+                    LeaveBalance.objects.select_for_update()
+                    .filter(
+                        employee=leave.employee,
+                        leave_type=leave.leave_type,
+                        year=leave.start_date.year,
+                    )
+                    .first()
                 )
-                if balance.remaining_days < leave.days_requested:
+                remaining = balance.remaining_days if balance is not None else 0
+                if balance is None or remaining < leave.days_requested:
                     return Response(
                         {
                             "detail": (
                                 f"Insufficient {leave.get_leave_type_display()} leave balance: "
-                                f"{balance.remaining_days} day(s) remaining, "
+                                f"{remaining} day(s) remaining, "
                                 f"{leave.days_requested} requested."
                             )
                         },
@@ -169,15 +202,19 @@ class LeaveViewSet(viewsets.ModelViewSet):
             # unvalidated, it hits the ORM's FK lookup and raises a raw
             # ValueError (500) for anything non-numeric, e.g. ?employee=abc.
             # Caught live during the Phase 5 QA pass.
-            if not str(employee_id).isdigit():
+            try:
+                employee_id = int(employee_id)
+            except (TypeError, ValueError):
                 return Response({"detail": "employee must be a valid integer id."}, status=400)
 
-        qs = LeaveBalance.objects.filter(employee_id=employee_id)
+        qs = LeaveBalance.objects.select_related("employee").filter(employee_id=employee_id)
         year = request.query_params.get("year")
         if year:
-            if not str(year).isdigit():
+            try:
+                year_int = int(year)
+            except (TypeError, ValueError):
                 return Response({"detail": "year must be a valid integer."}, status=400)
-            qs = qs.filter(year=year)
+            qs = qs.filter(year=year_int)
 
         return Response(LeaveBalanceSerializer(qs, many=True).data)
 

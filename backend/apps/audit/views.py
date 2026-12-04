@@ -1,6 +1,7 @@
-from rest_framework import permissions
 from rest_framework.response import Response
 from rest_framework.views import APIView
+
+from apps.accounts.permissions import IsAdmin
 
 
 class AuditPlaceholderView(APIView):
@@ -8,7 +9,7 @@ class AuditPlaceholderView(APIView):
     during Phase 1. Replace with real ViewSets in the phase that owns
     this app."""
 
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [IsAdmin]
 
     def get(self, request):
         return Response({"app": "audit", "status": "not yet implemented"})

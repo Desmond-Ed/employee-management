@@ -1,3 +1,6 @@
+from django.core.exceptions import ValidationError as DjangoValidationError
+from django.core.validators import validate_ipv46_address
+from django.db import IntegrityError, transaction
 from django.db.models import Count, Q, Sum
 from django.utils import timezone
 from django_filters.rest_framework import DjangoFilterBackend
@@ -15,9 +18,32 @@ from .serializers import AttendanceSerializer
 
 def get_client_ip(request):
     forwarded = request.META.get("HTTP_X_FORWARDED_FOR")
-    if forwarded:
-        return forwarded.split(",")[0].strip()
-    return request.META.get("REMOTE_ADDR")
+    candidate = forwarded.split(",")[0].strip() if forwarded else request.META.get("REMOTE_ADDR")
+    if candidate:
+        try:
+            validate_ipv46_address(candidate)
+            return candidate
+        except DjangoValidationError:
+            pass
+    remote = request.META.get("REMOTE_ADDR")
+    if remote:
+        try:
+            validate_ipv46_address(remote)
+            return remote
+        except DjangoValidationError:
+            pass
+    return None
+
+
+def _parse_location(request):
+    if "location" not in request.data or request.data.get("location") in (None, ""):
+        return None, None
+    loc = request.data.get("location")
+    if not isinstance(loc, str) or len(loc) > 255:
+        return None, Response(
+            {"location": ["Location must be a string of at most 255 characters."]}, status=400
+        )
+    return loc, None
 
 
 class AttendanceViewSet(viewsets.ModelViewSet):
@@ -59,25 +85,47 @@ class AttendanceViewSet(viewsets.ModelViewSet):
         employee = request.user.employee
         today = timezone.localdate()
 
-        # Explicit, friendly duplicate check ahead of the DB-level
-        # unique_together — lets us return a clean 400 instead of an
-        # IntegrityError-derived 500/generic error.
-        existing = Attendance.objects.filter(employee=employee, date=today).first()
-        if existing and existing.check_in:
+        location, err = _parse_location(request)
+        if err is not None:
+            return err
+
+        try:
+            with transaction.atomic():
+                existing = (
+                    Attendance.objects.select_for_update()
+                    .filter(employee=employee, date=today)
+                    .first()
+                )
+                if existing and existing.check_in:
+                    return Response({"detail": "Already checked in today."}, status=400)
+                if existing and existing.status in (
+                    Attendance.Status.LEAVE,
+                    Attendance.Status.ABSENT,
+                ):
+                    return Response(
+                        {"detail": f"Cannot check in on a day marked as {existing.status}."},
+                        status=400,
+                    )
+
+                attendance = existing or Attendance(employee=employee, date=today)
+                attendance.check_in = timezone.localtime().time()
+                attendance.status = Attendance.Status.PRESENT
+                attendance.location = location
+                attendance.ip_address = get_client_ip(request)
+                attendance.save()
+        except IntegrityError:
             return Response({"detail": "Already checked in today."}, status=400)
 
-        attendance = existing or Attendance(employee=employee, date=today)
-        attendance.check_in = timezone.localtime().time()
-        attendance.status = Attendance.Status.PRESENT
-        attendance.location = request.data.get("location") or None
-        attendance.ip_address = get_client_ip(request)
-        attendance.save()
         return Response(AttendanceSerializer(attendance).data, status=201)
 
     @action(detail=False, methods=["post"], url_path="check-out")
     def check_out(self, request):
         employee = request.user.employee
         today = timezone.localdate()
+
+        location, err = _parse_location(request)
+        if err is not None:
+            return err
 
         try:
             attendance = Attendance.objects.get(employee=employee, date=today)
@@ -99,7 +147,7 @@ class AttendanceViewSet(viewsets.ModelViewSet):
             )
 
         attendance.check_out = now_time
-        attendance.location = request.data.get("location") or attendance.location
+        attendance.location = location or attendance.location
         attendance.save()
         return Response(AttendanceSerializer(attendance).data)
 
@@ -117,30 +165,34 @@ class AttendanceViewSet(viewsets.ModelViewSet):
         now = timezone.localdate()
         month_raw = request.query_params.get("month", now.month)
         year_raw = request.query_params.get("year", now.year)
-        if not str(month_raw).isdigit() or not (1 <= int(month_raw) <= 12):
+        try:
+            month = int(month_raw)
+        except (TypeError, ValueError):
             return Response({"detail": "month must be an integer between 1 and 12."}, status=400)
-        if not str(year_raw).isdigit():
-            return Response({"detail": "year must be a valid integer."}, status=400)
-        month = int(month_raw)
-        year = int(year_raw)
+        if not (1 <= month <= 12):
+            return Response({"detail": "month must be an integer between 1 and 12."}, status=400)
+        try:
+            year = int(year_raw)
+        except (TypeError, ValueError):
+            return Response({"detail": "year must be an integer between 1 and 9999."}, status=400)
+        if not (1 <= year <= 9999):
+            return Response({"detail": "year must be an integer between 1 and 9999."}, status=400)
 
         qs = Attendance.objects.filter(date__year=year, date__month=month)
 
-        # department/employee query params hit the ORM's FK lookup
-        # directly below — unvalidated non-numeric input raises a raw
-        # ValueError (500) rather than a clean 400. Same bug class as
-        # month/year above and as apps/leaves/views.py's balance action;
-        # caught during the Phase 5 QA pass and fixed system-wide rather
-        # than just where it was first found.
         department_id = request.query_params.get("department")
         if department_id:
-            if not str(department_id).isdigit():
+            try:
+                department_id = int(department_id)
+            except (TypeError, ValueError):
                 return Response({"detail": "department must be a valid integer id."}, status=400)
             qs = qs.filter(employee__department_id=department_id)
 
         employee_id = request.query_params.get("employee")
         if employee_id:
-            if not str(employee_id).isdigit():
+            try:
+                employee_id = int(employee_id)
+            except (TypeError, ValueError):
                 return Response({"detail": "employee must be a valid integer id."}, status=400)
             qs = qs.filter(employee_id=employee_id)
 

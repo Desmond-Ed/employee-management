@@ -27,6 +27,25 @@ class PayrollPeriodSerializer(serializers.ModelSerializer):
         )
         read_only_fields = ("status", "processed_by", "processed_at")
 
+    def validate_month(self, value):
+        if not 1 <= value <= 12:
+            raise serializers.ValidationError("month must be between 1 and 12.")
+        return value
+
+    def validate_year(self, value):
+        if not 1900 <= value <= 9999:
+            raise serializers.ValidationError("year must be between 1900 and 9999.")
+        return value
+
+    def validate(self, attrs):
+        start_date = attrs.get("start_date", getattr(self.instance, "start_date", None))
+        end_date = attrs.get("end_date", getattr(self.instance, "end_date", None))
+        if start_date and end_date and end_date < start_date:
+            raise serializers.ValidationError(
+                {"end_date": "End date must be on or after start date."}
+            )
+        return attrs
+
 
 class PayrollPeriodCreateSerializer(serializers.ModelSerializer):
     """Create-only shape. `status` always starts at draft and is never
@@ -96,13 +115,27 @@ class PayrollSerializer(serializers.ModelSerializer):
     def validate(self, attrs):
         # Manual create/edit (Admin-only correction path — see
         # permissions.py) still isn't allowed to touch a locked period.
-        period = attrs.get("period") or getattr(self.instance, "period", None)
-        if period and period.status in (
-            PayrollPeriod.Status.PROCESSED,
-            PayrollPeriod.Status.PAID,
-        ):
-            raise serializers.ValidationError(
-                f"Cannot create or edit payroll rows for a period that is already "
-                f"{period.status}."
-            )
+        if self.instance is not None:
+            current_period = self.instance.period
+            if current_period.status in (
+                PayrollPeriod.Status.PROCESSED,
+                PayrollPeriod.Status.PAID,
+            ):
+                raise serializers.ValidationError(
+                    f"Cannot edit payroll rows for a period that is already {current_period.status}."
+                )
+            if "period" in attrs and attrs["period"].pk != current_period.pk:
+                raise serializers.ValidationError(
+                    {"period": "Cannot move a payroll row to a different period."}
+                )
+            if "employee" in attrs and attrs["employee"].pk != self.instance.employee_id:
+                raise serializers.ValidationError(
+                    {"employee": "Cannot reassign a payroll row to a different employee."}
+                )
+        else:
+            period = attrs.get("period")
+            if period and period.status != PayrollPeriod.Status.PROCESSING:
+                raise serializers.ValidationError(
+                    "Manual payroll rows can only be created while the period is in 'processing' status."
+                )
         return attrs

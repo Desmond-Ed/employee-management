@@ -337,12 +337,22 @@ class PayrollRowAccessAPITests(APITestCase):
         resp = self.client.get("/api/v1/payroll/")
         self.assertEqual(resp.status_code, 403)
 
-    def test_employee_me_returns_only_own_rows(self):
+    def test_employee_me_returns_only_own_finalized_rows(self):
+        self.period.status = PayrollPeriod.Status.PROCESSED
+        self.period.save(update_fields=["status"])
         self.client.force_authenticate(self.user1)
         resp = self.client.get("/api/v1/payroll/me/")
         self.assertEqual(resp.status_code, 200)
         ids = [row["id"] for row in resp.data["results"]]
         self.assertEqual(ids, [self.row1.id])
+
+    def test_employee_cannot_see_unfinalized_processing_or_draft_rows(self):
+        self.client.force_authenticate(self.user1)
+        resp = self.client.get("/api/v1/payroll/me/")
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.data["results"], [])
+        detail = self.client.get(f"/api/v1/payroll/{self.row1.id}/")
+        self.assertEqual(detail.status_code, 404)
 
     def test_employee_cannot_retrieve_another_employees_row(self):
         self.client.force_authenticate(self.user1)
@@ -385,6 +395,90 @@ class PayrollRowAccessAPITests(APITestCase):
         self.client.force_authenticate(self.user1)
         resp = self.client.patch(f"/api/v1/payroll/{self.row1.id}/", {"bonus": "500"}, format="json")
         self.assertEqual(resp.status_code, 403)
+
+    def test_admin_cannot_bypass_lock_by_patching_period(self):
+        self.period.status = PayrollPeriod.Status.PROCESSED
+        self.period.save(update_fields=["status"])
+        other_period = PayrollPeriod.objects.create(
+            month=8, year=2027, start_date=date(2027, 8, 1), end_date=date(2027, 8, 31),
+            status=PayrollPeriod.Status.PROCESSING,
+        )
+        self.client.force_authenticate(self.admin)
+        resp = self.client.patch(
+            f"/api/v1/payroll/{self.row1.id}/",
+            {"period": other_period.id, "bonus": "99999"},
+            format="json",
+        )
+        self.assertEqual(resp.status_code, 400)
+        self.row1.refresh_from_db()
+        self.assertEqual(self.row1.period_id, self.period.id)
+        self.assertEqual(self.row1.bonus, Decimal("0.00"))
+
+    def test_admin_cannot_delete_row_in_processed_or_paid_period(self):
+        self.period.status = PayrollPeriod.Status.PROCESSED
+        self.period.save(update_fields=["status"])
+        self.client.force_authenticate(self.admin)
+        resp = self.client.delete(f"/api/v1/payroll/{self.row1.id}/")
+        self.assertEqual(resp.status_code, 400)
+        self.assertTrue(Payroll.objects.filter(pk=self.row1.id).exists())
+
+    def test_admin_cannot_create_row_in_draft_period(self):
+        draft_period = PayrollPeriod.objects.create(
+            month=9, year=2027, start_date=date(2027, 9, 1), end_date=date(2027, 9, 30),
+            status=PayrollPeriod.Status.DRAFT,
+        )
+        self.client.force_authenticate(self.admin)
+        resp = self.client.post(
+            "/api/v1/payroll/",
+            {"employee": self.emp1.id, "period": draft_period.id, "basic_salary": "50000"},
+            format="json",
+        )
+        self.assertEqual(resp.status_code, 400)
+
+    def test_negative_monetary_values_rejected(self):
+        self.client.force_authenticate(self.admin)
+        resp = self.client.patch(
+            f"/api/v1/payroll/{self.row1.id}/",
+            {"tax": "-100.00"},
+            format="json",
+        )
+        self.assertEqual(resp.status_code, 400)
+
+    def test_hr_and_employee_cannot_delete_payroll_row(self):
+        self.client.force_authenticate(self.hr)
+        self.assertEqual(self.client.delete(f"/api/v1/payroll/{self.row1.id}/").status_code, 403)
+        self.client.force_authenticate(self.user1)
+        self.assertEqual(self.client.delete(f"/api/v1/payroll/{self.row1.id}/").status_code, 403)
+
+    def test_employee_cannot_list_or_delete_periods(self):
+        self.client.force_authenticate(self.user1)
+        self.assertEqual(self.client.get("/api/v1/payroll/periods/").status_code, 403)
+        self.assertEqual(self.client.delete(f"/api/v1/payroll/periods/{self.period.id}/").status_code, 403)
+
+    def test_patch_draft_period_validates_month_and_dates(self):
+        draft = PayrollPeriod.objects.create(
+            month=10, year=2027, start_date=date(2027, 10, 1), end_date=date(2027, 10, 31),
+        )
+        self.client.force_authenticate(self.admin)
+        bad_month = self.client.patch(f"/api/v1/payroll/periods/{draft.id}/", {"month": 13}, format="json")
+        self.assertEqual(bad_month.status_code, 400)
+        bad_dates = self.client.patch(
+            f"/api/v1/payroll/periods/{draft.id}/",
+            {"start_date": "2027-10-20", "end_date": "2027-10-10"},
+            format="json",
+        )
+        self.assertEqual(bad_dates.status_code, 400)
+
+    def test_generate_with_no_active_employees_stays_draft(self):
+        Employee.objects.all().update(status=Employee.Status.INACTIVE)
+        draft = PayrollPeriod.objects.create(
+            month=11, year=2027, start_date=date(2027, 11, 1), end_date=date(2027, 11, 30),
+        )
+        self.client.force_authenticate(self.admin)
+        resp = self.client.post(f"/api/v1/payroll/periods/{draft.id}/generate/")
+        self.assertEqual(resp.status_code, 400)
+        draft.refresh_from_db()
+        self.assertEqual(draft.status, PayrollPeriod.Status.DRAFT)
 
 
 class PayrollFilterAPITests(APITestCase):
@@ -432,7 +526,8 @@ class PayslipPDFAPITests(APITestCase):
         )
         self.admin = _make_admin()
         self.period = PayrollPeriod.objects.create(
-            month=7, year=2027, start_date=date(2027, 7, 1), end_date=date(2027, 7, 31)
+            month=7, year=2027, start_date=date(2027, 7, 1), end_date=date(2027, 7, 31),
+            status=PayrollPeriod.Status.PROCESSED,
         )
         self.row1 = Payroll.objects.create(employee=self.emp1, period=self.period, basic_salary=50000)
         self.row2 = Payroll.objects.create(employee=self.emp2, period=self.period, basic_salary=60000)
@@ -454,3 +549,13 @@ class PayslipPDFAPITests(APITestCase):
         resp = self.client.get(f"/api/v1/payroll/{self.row1.id}/slip/")
         self.assertEqual(resp.status_code, 200)
         self.assertTrue(resp.content.startswith(b"%PDF"))
+
+    def test_employee_cannot_download_payslip_for_processing_period(self):
+        draft_period = PayrollPeriod.objects.create(
+            month=12, year=2027, start_date=date(2027, 12, 1), end_date=date(2027, 12, 31),
+            status=PayrollPeriod.Status.PROCESSING,
+        )
+        unfinalized = Payroll.objects.create(employee=self.emp1, period=draft_period, basic_salary=50000)
+        self.client.force_authenticate(self.user1)
+        resp = self.client.get(f"/api/v1/payroll/{unfinalized.id}/slip/")
+        self.assertEqual(resp.status_code, 404)
