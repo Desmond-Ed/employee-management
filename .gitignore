@@ -1,0 +1,30 @@
+# --- Python / Django ---
+__pycache__/
+*.py[cod]
+*.sqlite3
+/backend/staticfiles/
+/backend/.env
+*.egg-info/
+.venv/
+venv/
+
+# --- Node / React ---
+/frontend/node_modules/
+/frontend/dist/
+/frontend/.env
+npm-debug.log*
+
+# --- Env files (never commit real secrets) ---
+.env
+.env.local
+
+# --- Editors / OS ---
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# --- Misc ---
+*.log
+.coverage
+htmlcov/
