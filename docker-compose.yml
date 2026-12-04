@@ -16,6 +16,17 @@ services:
       timeout: 5s
       retries: 5
 
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
   backend:
     build:
       context: ./backend
@@ -33,8 +44,31 @@ services:
       ALLOWED_HOSTS: localhost,127.0.0.1,backend
       DATABASE_URL: postgres://ems_user:ems_password@db:5432/ems_db
       CORS_ALLOWED_ORIGINS: http://localhost:5173
+      CELERY_BROKER_URL: redis://redis:6379/0
+      CELERY_TASK_ALWAYS_EAGER: "False"
     depends_on:
       db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  celery:
+    build:
+      context: ./backend
+    restart: unless-stopped
+    command: celery -A config worker -l info
+    volumes:
+      - ./backend:/app
+    environment:
+      SECRET_KEY: dev-only-insecure-key-change-me
+      DEBUG: "True"
+      DATABASE_URL: postgres://ems_user:ems_password@db:5432/ems_db
+      CELERY_BROKER_URL: redis://redis:6379/0
+      CELERY_TASK_ALWAYS_EAGER: "False"
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
         condition: service_healthy
 
   frontend:
@@ -51,10 +85,6 @@ services:
       VITE_API_URL: http://localhost:8000/api/v1
     depends_on:
       - backend
-
-# NOTE: no redis/celery service here — deliberately deferred to Phase 8
-# per the system design doc. Don't add it early "to look more enterprise";
-# it's operational complexity with nothing to do yet.
 
 volumes:
   postgres_data:

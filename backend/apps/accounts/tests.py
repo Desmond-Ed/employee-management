@@ -134,3 +134,20 @@ class SuperuserRoleTests(APITestCase):
         self.assertEqual(su.role, User.Role.ADMIN)
         self.assertTrue(su.is_superuser)
         self.assertTrue(su.is_staff)
+
+
+class TestSchemaAndHealth(APITestCase):
+    def test_health_check_reports_database_ok(self):
+        resp = self.client.get("/health/")
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.json(), {"status": "ok", "database": "ok"})
+
+    def test_openapi_schema_returns_valid_document(self):
+        resp = self.client.get("/api/schema/")
+        self.assertEqual(resp.status_code, 200)
+        import yaml
+
+        schema = yaml.safe_load(resp.content)
+        self.assertIn("openapi", schema)
+        self.assertIn("paths", schema)
+        self.assertEqual(schema["info"]["title"], "Employee Management System API")

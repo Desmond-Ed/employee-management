@@ -10,13 +10,13 @@ from rest_framework.response import Response
 
 from apps.accounts.models import User
 from apps.employees.models import Employee
-from apps.notifications.models import Notification
 
 from .filters import PayrollFilter
 from .models import Payroll, PayrollPeriod
 from .payslip import render_payslip_pdf
 from .permissions import PayrollPeriodPermission, PayrollPermission
 from .serializers import PayrollPeriodCreateSerializer, PayrollPeriodSerializer, PayrollSerializer
+from .tasks import notify_period_processed_task
 
 
 class PayrollPeriodViewSet(viewsets.ModelViewSet):
@@ -153,7 +153,7 @@ class PayrollPeriodViewSet(viewsets.ModelViewSet):
             period.processed_at = timezone.now()
             period.save(update_fields=["status", "processed_by", "processed_at"])
 
-        _notify_period_processed(period)
+        notify_period_processed_task.delay(period.pk)
         return Response(PayrollPeriodSerializer(period).data)
 
     @action(detail=True, methods=["post"], url_path="mark-paid")
@@ -181,6 +181,8 @@ class PayrollViewSet(viewsets.ModelViewSet):
     ordering_fields = ["generated_on", "period__year", "period__month"]
 
     def get_queryset(self):
+        if getattr(self, "swagger_fake_view", False):
+            return Payroll.objects.none()
         user = self.request.user
         qs = Payroll.objects.select_related(
             "employee", "employee__department", "period"
@@ -250,22 +252,3 @@ class PayrollViewSet(viewsets.ModelViewSet):
         response = HttpResponse(pdf_bytes, content_type="application/pdf")
         response["Content-Disposition"] = f'inline; filename="{filename}"'
         return response
-
-
-def _notify_period_processed(period):
-    # Event-driven per the design doc's notifications section:
-    # "Payroll period processed -> notify affected employees".
-    recipients = User.objects.filter(
-        employee__payroll_records__period=period, employee__isnull=False
-    ).distinct()
-    period_label = f"{period.year}-{period.month:02d}"
-    Notification.objects.bulk_create(
-        [
-            Notification(
-                user=user,
-                message=f"Your payroll for {period_label} has been processed.",
-                notification_type=Notification.NotificationType.PAYROLL_PROCESSED,
-            )
-            for user in recipients
-        ]
-    )

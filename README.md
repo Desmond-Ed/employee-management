@@ -143,6 +143,15 @@ called out explicitly in the code and tests rather than assumed silently.
 /api/v1/performance/summary/?department=&review_period=
                                        GET, Admin/HR. Total reviews, average rating, rating distribution.
 
+/api/v1/reports/dashboard-summary/     GET, authenticated. Role-scoped KPIs (Admin/HR org-wide; Employee own record only).
+/api/v1/reports/employees/             GET, Admin/HR. JSON or CSV (?export=csv). Filters: department, status.
+/api/v1/reports/attendance/            GET, Admin/HR. JSON or CSV (?export=csv). Filters: month, year, department.
+/api/v1/reports/leaves/                GET, Admin/HR. JSON or CSV (?export=csv). Filters: year, status, leave_type.
+/api/v1/reports/payroll/               GET, Admin/HR. JSON or CSV (?export=csv). Filters: period, year, month.
+
+/api/v1/audit/                         GET, Admin only (read-only). Audit trail for Employee, Department, Leave, Payroll.
+/api/schema/ & /api/docs/              OpenAPI 3 schema & Swagger UI (drf-spectacular).
+
 NOTE: net_salary, gross_salary, and total_deductions are computed
 properties, never stored columns — see docs/adr/0002. Payroll doesn't
 have its own status field; the owning PayrollPeriod's status is the
@@ -166,8 +175,8 @@ cd frontend && npm run lint && npm run build
 | 4 | Attendance: check-in/out, validation rules, monthly reports | ✅ |
 | 5 | Leave: apply/cancel/approve/reject, LeaveBalance, notifications | ✅ |
 | 6 | Payroll: PayrollPeriod workflow, computed net salary, PDF payslip | ✅ |
-| 7 | Performance reviews | ✅ this commit |
-| 8 | Dashboards, reports module, audit log, Celery/Redis, testing, deployment | ⬜ |
+| 7 | Performance reviews | ✅ |
+| 8 | Dashboards, reports module, audit log, Celery/Redis, testing, deployment | ✅ this commit |
 
 ## QA pass (Phase 5)
 

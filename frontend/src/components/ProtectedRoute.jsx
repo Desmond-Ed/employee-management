@@ -1,5 +1,5 @@
 import { Navigate } from "react-router-dom";
-import { useAuth } from "../context/AuthContext";
+import { useAuth } from "../hooks/useAuth";
 
 /**
  * Gates a route behind authentication, and optionally a set of allowed
@@ -9,7 +9,16 @@ import { useAuth } from "../context/AuthContext";
 export default function ProtectedRoute({ children, allowedRoles }) {
   const { user, role, loading } = useAuth();
 
-  if (loading) return null; // or a spinner
+  if (loading) {
+    return (
+      <div className="auth-page">
+        <div className="data-state" role="status" aria-live="polite">
+          <div className="spinner" aria-hidden="true" />
+          <p className="data-state-message">Verifying session…</p>
+        </div>
+      </div>
+    );
+  }
 
   if (!user) return <Navigate to="/login" replace />;
 

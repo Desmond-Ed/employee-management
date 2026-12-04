@@ -22,6 +22,8 @@ class NotificationViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, view
     serializer_class = NotificationSerializer
 
     def get_queryset(self):
+        if getattr(self, "swagger_fake_view", False):
+            return Notification.objects.none()
         qs = Notification.objects.filter(user=self.request.user)
         is_read = self.request.query_params.get("is_read")
         if is_read is not None:

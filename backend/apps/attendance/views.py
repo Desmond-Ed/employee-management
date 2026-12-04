@@ -54,6 +54,8 @@ class AttendanceViewSet(viewsets.ModelViewSet):
     ordering_fields = ["date", "check_in", "working_hours"]
 
     def get_queryset(self):
+        if getattr(self, "swagger_fake_view", False):
+            return Attendance.objects.none()
         user = self.request.user
         qs = Attendance.objects.select_related("employee", "employee__department")
         if user.role in (User.Role.ADMIN, User.Role.HR):

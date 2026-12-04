@@ -26,6 +26,8 @@ class LeaveViewSet(viewsets.ModelViewSet):
         return LeaveSerializer
 
     def get_queryset(self):
+        if getattr(self, "swagger_fake_view", False):
+            return Leave.objects.none()
         user = self.request.user
         qs = Leave.objects.select_related("employee", "employee__department", "approved_by")
         if user.role in (User.Role.ADMIN, User.Role.HR):

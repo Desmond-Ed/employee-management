@@ -58,6 +58,8 @@ class EmployeeViewSet(viewsets.ModelViewSet):
     ordering_fields = ["employee_code", "name", "date_of_joining", "salary"]
 
     def get_queryset(self):
+        if getattr(self, "swagger_fake_view", False):
+            return Employee.objects.none()
         user = self.request.user
         qs = Employee.objects.select_related("department")
         if user.role in (User.Role.ADMIN, User.Role.HR):

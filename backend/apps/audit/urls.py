@@ -1,9 +1,10 @@
-from django.urls import path
+from rest_framework.routers import DefaultRouter
 
-from .views import AuditPlaceholderView
+from .views import AuditLogViewSet
 
 app_name = "audit"
 
-urlpatterns = [
-    path("", AuditPlaceholderView.as_view(), name="placeholder"),
-]
+router = DefaultRouter()
+router.register("", AuditLogViewSet, basename="audit-log")
+
+urlpatterns = router.urls
