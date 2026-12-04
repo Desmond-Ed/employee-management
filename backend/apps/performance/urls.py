@@ -1,9 +1,10 @@
-from django.urls import path
+from rest_framework.routers import DefaultRouter
 
-from .views import PerformancePlaceholderView
+from .views import PerformanceReviewViewSet
 
 app_name = "performance"
 
-urlpatterns = [
-    path("", PerformancePlaceholderView.as_view(), name="placeholder"),
-]
+router = DefaultRouter()
+router.register("", PerformanceReviewViewSet, basename="performance-review")
+
+urlpatterns = router.urls

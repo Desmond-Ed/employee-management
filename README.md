@@ -136,6 +136,13 @@ called out explicitly in the code and tests rather than assumed silently.
                                  Manual create/edit: Admin only, and only while the row's period is draft/processing.
 /api/v1/payroll/{id}/slip/      GET, PDF payslip. Owner or Admin/HR.
 
+/api/v1/performance/            Admin/HR: full CRUD, filterable (employee, department, reviewer, status, review_period, rating). Employee: own submitted/acknowledged only.
+/api/v1/performance/me/         Employee: own submitted/acknowledged reviews.
+/api/v1/performance/{id}/submit/       POST, Admin/HR. draft -> submitted; notifies employee.
+/api/v1/performance/{id}/acknowledge/  POST, Employee (owner only). submitted -> acknowledged.
+/api/v1/performance/summary/?department=&review_period=
+                                       GET, Admin/HR. Total reviews, average rating, rating distribution.
+
 NOTE: net_salary, gross_salary, and total_deductions are computed
 properties, never stored columns — see docs/adr/0002. Payroll doesn't
 have its own status field; the owning PayrollPeriod's status is the
@@ -158,8 +165,8 @@ cd frontend && npm run lint && npm run build
 | 3 | Employee + Department CRUD, search, filtering, pagination | ✅ |
 | 4 | Attendance: check-in/out, validation rules, monthly reports | ✅ |
 | 5 | Leave: apply/cancel/approve/reject, LeaveBalance, notifications | ✅ |
-| 6 | Payroll: PayrollPeriod workflow, computed net salary, PDF payslip | ✅ this commit |
-| 7 | Performance reviews | ⬜ |
+| 6 | Payroll: PayrollPeriod workflow, computed net salary, PDF payslip | ✅ |
+| 7 | Performance reviews | ✅ this commit |
 | 8 | Dashboards, reports module, audit log, Celery/Redis, testing, deployment | ⬜ |
 
 ## QA pass (Phase 5)
