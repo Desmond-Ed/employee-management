@@ -1,5 +1,9 @@
+from datetime import date
+
 from django.contrib.auth import get_user_model
 from rest_framework.test import APITestCase
+
+from apps.employees.models import Employee
 
 User = get_user_model()
 
@@ -136,18 +140,173 @@ class SuperuserRoleTests(APITestCase):
         self.assertTrue(su.is_staff)
 
 
-class TestSchemaAndHealth(APITestCase):
-    def test_health_check_reports_database_ok(self):
-        resp = self.client.get("/health/")
-        self.assertEqual(resp.status_code, 200)
-        self.assertEqual(resp.json(), {"status": "ok", "database": "ok"})
+class LogoutTests(APITestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(
+            username="logoutuser", email="logout@test.com", password="Xk9#mQp2vR7z"
+        )
 
-    def test_openapi_schema_returns_valid_document(self):
-        resp = self.client.get("/api/schema/")
-        self.assertEqual(resp.status_code, 200)
-        import yaml
+    def test_logout_requires_authentication(self):
+        resp = self.client.post("/api/v1/auth/logout/", {"refresh": "dummy"})
+        self.assertEqual(resp.status_code, 401)
 
-        schema = yaml.safe_load(resp.content)
-        self.assertIn("openapi", schema)
-        self.assertIn("paths", schema)
-        self.assertEqual(schema["info"]["title"], "Employee Management System API")
+    def test_logout_blacklists_refresh_token(self):
+        login = self.client.post(
+            "/api/v1/auth/login/", {"email": "logout@test.com", "password": "Xk9#mQp2vR7z"}
+        )
+        self.assertEqual(login.status_code, 200)
+        access = login.data["access"]
+        refresh = login.data["refresh"]
+
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {access}")
+        logout_resp = self.client.post("/api/v1/auth/logout/", {"refresh": refresh})
+        self.assertEqual(logout_resp.status_code, 204)
+
+        self.client.credentials()
+        refresh_resp = self.client.post("/api/v1/auth/refresh/", {"refresh": refresh})
+        self.assertEqual(refresh_resp.status_code, 401)
+
+    def test_logout_rejects_invalid_or_empty_token(self):
+        self.client.force_authenticate(user=self.user)
+        for payload in ({}, {"refresh": ""}, {"refresh": "   "}, {"refresh": 123}, {"refresh": "bad.tok"}):
+            resp = self.client.post("/api/v1/auth/logout/", payload, format="json")
+            self.assertEqual(resp.status_code, 400)
+            self.assertIn("detail", resp.data)
+
+
+class UserManagementTests(APITestCase):
+    def setUp(self):
+        self.admin = User.objects.create_user(
+            username="admin_u",
+            email="admin_u@test.com",
+            password="Xk9#mQp2vR7z",
+            role=User.Role.ADMIN,
+            first_name="Ada",
+            last_name="Admin",
+        )
+        self.hr = User.objects.create_user(
+            username="hr_u",
+            email="hr_u@test.com",
+            password="Xk9#mQp2vR7z",
+            role=User.Role.HR,
+        )
+        self.emp_user = User.objects.create_user(
+            username="emp_u",
+            email="emp_u@test.com",
+            password="Xk9#mQp2vR7z",
+            role=User.Role.EMPLOYEE,
+        )
+        self.employee = Employee.objects.create(
+            employee_code="EMP900",
+            name="Linked Employee",
+            email="linked@test.com",
+            date_of_joining=date(2025, 1, 1),
+            salary=50000,
+        )
+
+    def test_unauthenticated_gets_401(self):
+        self.assertEqual(self.client.get("/api/v1/auth/users/").status_code, 401)
+
+    def test_hr_and_employee_get_403(self):
+        for non_admin in (self.hr, self.emp_user):
+            self.client.force_authenticate(user=non_admin)
+            self.assertEqual(self.client.get("/api/v1/auth/users/").status_code, 403)
+            self.assertEqual(
+                self.client.post(
+                    "/api/v1/auth/users/",
+                    {
+                        "email": "x@test.com",
+                        "username": "x",
+                        "password": "Xk9#mQp2vR7z",
+                        "role": "hr",
+                    },
+                ).status_code,
+                403,
+            )
+            self.assertEqual(
+                self.client.get(f"/api/v1/auth/users/{self.emp_user.pk}/").status_code, 403
+            )
+            self.assertEqual(
+                self.client.patch(
+                    f"/api/v1/auth/users/{self.emp_user.pk}/", {"is_active": False}
+                ).status_code,
+                403,
+            )
+
+    def test_admin_can_list_filter_and_search_users(self):
+        self.client.force_authenticate(user=self.admin)
+        resp = self.client.get("/api/v1/auth/users/")
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.data["count"], 3)
+
+        by_role = self.client.get("/api/v1/auth/users/?role=hr")
+        self.assertEqual(by_role.status_code, 200)
+        self.assertEqual(by_role.data["count"], 1)
+        self.assertEqual(by_role.data["results"][0]["email"], "hr_u@test.com")
+
+        by_search = self.client.get("/api/v1/auth/users/?search=Ada")
+        self.assertEqual(by_search.status_code, 200)
+        self.assertEqual(by_search.data["count"], 1)
+
+    def test_admin_can_create_and_patch_user(self):
+        self.client.force_authenticate(user=self.admin)
+        create_resp = self.client.post(
+            "/api/v1/auth/users/",
+            {
+                "email": "created_hr@test.com",
+                "username": "created_hr",
+                "password": "Xk9#mQp2vR7z",
+                "first_name": "Created",
+                "last_name": "HR",
+                "role": "hr",
+                "employee": self.employee.pk,
+            },
+            format="json",
+        )
+        self.assertEqual(create_resp.status_code, 201)
+        self.assertEqual(create_resp.data["role"], "hr")
+        self.assertEqual(create_resp.data["employee"], self.employee.pk)
+        self.assertEqual(create_resp.data["employee_code"], "EMP900")
+        self.assertEqual(create_resp.data["employee_name"], "Linked Employee")
+        user_id = create_resp.data["id"]
+
+        patch_resp = self.client.patch(
+            f"/api/v1/auth/users/{user_id}/",
+            {"role": "employee", "is_active": False},
+            format="json",
+        )
+        self.assertEqual(patch_resp.status_code, 200)
+        self.assertEqual(patch_resp.data["role"], "employee")
+        self.assertFalse(patch_resp.data["is_active"])
+
+        active_filter = self.client.get("/api/v1/auth/users/?is_active=false")
+        self.assertEqual(active_filter.status_code, 200)
+        self.assertEqual(active_filter.data["count"], 1)
+        self.assertEqual(active_filter.data["results"][0]["id"], user_id)
+
+        del_resp = self.client.delete(f"/api/v1/auth/users/{user_id}/")
+        self.assertEqual(del_resp.status_code, 405)
+
+    def test_admin_cannot_demote_or_deactivate_self(self):
+        self.client.force_authenticate(user=self.admin)
+        demote = self.client.patch(
+            f"/api/v1/auth/users/{self.admin.pk}/", {"role": "hr"}, format="json"
+        )
+        self.assertEqual(demote.status_code, 400)
+        self.assertEqual(
+            demote.data["detail"], "You cannot demote or deactivate your own admin account."
+        )
+
+        deactivate = self.client.patch(
+            f"/api/v1/auth/users/{self.admin.pk}/", {"is_active": False}, format="json"
+        )
+        self.assertEqual(deactivate.status_code, 400)
+        self.assertEqual(
+            deactivate.data["detail"], "You cannot demote or deactivate your own admin account."
+        )
+
+        ok_patch = self.client.patch(
+            f"/api/v1/auth/users/{self.admin.pk}/", {"first_name": "Updated"}, format="json"
+        )
+        self.assertEqual(ok_patch.status_code, 200)
+        self.assertEqual(ok_patch.data["first_name"], "Updated")

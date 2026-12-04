@@ -1,6 +1,7 @@
 from django.db import transaction
 from django.utils import timezone
 from django_filters.rest_framework import DjangoFilterBackend
+from drf_spectacular.utils import extend_schema
 from rest_framework import filters, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
@@ -11,7 +12,12 @@ from apps.notifications.models import Notification
 from .filters import LeaveFilter
 from .models import Leave, LeaveBalance
 from .permissions import LeavePermission
-from .serializers import LeaveApplySerializer, LeaveBalanceSerializer, LeaveSerializer
+from .serializers import (
+    LeaveApplySerializer,
+    LeaveBalanceAllocateSerializer,
+    LeaveBalanceSerializer,
+    LeaveSerializer,
+)
 
 
 class LeaveViewSet(viewsets.ModelViewSet):
@@ -23,6 +29,8 @@ class LeaveViewSet(viewsets.ModelViewSet):
     def get_serializer_class(self):
         if self.action == "create":
             return LeaveApplySerializer
+        if self.action == "allocate_balance":
+            return LeaveBalanceAllocateSerializer
         return LeaveSerializer
 
     def get_queryset(self):
@@ -219,6 +227,43 @@ class LeaveViewSet(viewsets.ModelViewSet):
             qs = qs.filter(year=year_int)
 
         return Response(LeaveBalanceSerializer(qs, many=True).data)
+
+    @extend_schema(
+        request=LeaveBalanceAllocateSerializer,
+        responses=LeaveBalanceSerializer,
+    )
+    @action(detail=False, methods=["post"], url_path="allocate-balance")
+    def allocate_balance(self, request):
+        serializer = LeaveBalanceAllocateSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        employee = serializer.validated_data["employee"]
+        leave_type = serializer.validated_data["leave_type"]
+        year = serializer.validated_data["year"]
+        allocated_days = serializer.validated_data["allocated_days"]
+
+        with transaction.atomic():
+            balance = (
+                LeaveBalance.objects.select_for_update()
+                .filter(employee=employee, leave_type=leave_type, year=year)
+                .first()
+            )
+            if balance is not None:
+                if balance.used_days > allocated_days:
+                    return Response(
+                        {"detail": "allocated_days cannot be less than already used_days."},
+                        status=400,
+                    )
+                balance.allocated_days = allocated_days
+                balance.save(update_fields=["allocated_days"])
+            else:
+                balance = LeaveBalance.objects.create(
+                    employee=employee,
+                    leave_type=leave_type,
+                    year=year,
+                    allocated_days=allocated_days,
+                )
+
+        return Response(LeaveBalanceSerializer(balance).data)
 
 
 def _notify_employee_of_decision(leave, approved):

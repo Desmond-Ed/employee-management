@@ -150,7 +150,7 @@ called out explicitly in the code and tests rather than assumed silently.
 /api/v1/reports/payroll/               GET, Admin/HR. JSON or CSV (?export=csv). Filters: period, year, month.
 
 /api/v1/audit/                         GET, Admin only (read-only). Audit trail for Employee, Department, Leave, Payroll.
-/api/schema/ & /api/docs/              OpenAPI 3 schema & Swagger UI (drf-spectacular).
+/api/v1/schema/ & /api/v1/docs/        OpenAPI 3 schema & Swagger UI (drf-spectacular).
 
 NOTE: net_salary, gross_salary, and total_deductions are computed
 properties, never stored columns — see docs/adr/0002. Payroll doesn't

@@ -450,3 +450,62 @@ class AuditFilterTests(APITestCase):
     def test_malformed_date_from_returns_400(self):
         resp = self.client.get("/api/v1/audit/?date_from=bad")
         self.assertEqual(resp.status_code, 400)
+
+
+class AuditRequestActorMiddlewareTests(APITestCase):
+    def setUp(self):
+        clear_audit_actor()
+        self.admin = User.objects.create_user(
+            username="admin_jwt",
+            email="admin_jwt@test.com",
+            password="Xk9#mQp2vR7z",
+            role=User.Role.ADMIN,
+        )
+        self.dept = Department.objects.create(name="Platform", budget=Decimal("80000.00"))
+
+    def tearDown(self):
+        clear_audit_actor()
+
+    def test_jwt_authenticated_request_records_actor_and_clears_after_request(self):
+        login_resp = self.client.post(
+            "/api/v1/auth/login/",
+            {"email": "admin_jwt@test.com", "password": "Xk9#mQp2vR7z"},
+            format="json",
+        )
+        self.assertEqual(login_resp.status_code, 200)
+        access = login_resp.data["access"]
+
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {access}")
+        create_resp = self.client.post(
+            "/api/v1/employees/",
+            {
+                "employee_code": "EMP777",
+                "name": "JWT Audited",
+                "email": "jwtaudited@test.com",
+                "department": self.dept.pk,
+                "date_of_joining": "2025-06-01",
+                "salary": "65000.00",
+            },
+            format="json",
+        )
+        self.assertEqual(create_resp.status_code, 201)
+        emp_id = str(create_resp.data["id"])
+
+        create_log = AuditLog.objects.get(
+            model_name="Employee", object_id=emp_id, action=AuditLog.Action.CREATE
+        )
+        self.assertEqual(create_log.actor, self.admin)
+        self.assertIsNone(get_audit_actor())
+
+        patch_resp = self.client.patch(
+            f"/api/v1/employees/{emp_id}/",
+            {"salary": "70000.00"},
+            format="json",
+        )
+        self.assertEqual(patch_resp.status_code, 200)
+
+        update_log = AuditLog.objects.get(
+            model_name="Employee", object_id=emp_id, action=AuditLog.Action.UPDATE
+        )
+        self.assertEqual(update_log.actor, self.admin)
+        self.assertIsNone(get_audit_actor())

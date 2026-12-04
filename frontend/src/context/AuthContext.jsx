@@ -13,7 +13,7 @@ export function AuthProvider({ children }) {
           const me = await authService.fetchMe();
           setUser(me);
         } catch {
-          authService.logout();
+          await authService.logout();
         }
       }
       setLoading(false);
@@ -29,8 +29,9 @@ export function AuthProvider({ children }) {
   }
 
   function logout() {
-    authService.logout();
+    const logoutPromise = authService.logout();
     setUser(null);
+    return logoutPromise;
   }
 
   return (

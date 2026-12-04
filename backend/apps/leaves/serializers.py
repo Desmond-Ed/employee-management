@@ -1,5 +1,9 @@
+from decimal import Decimal
+
 from django.core.exceptions import ValidationError as DjangoValidationError
 from rest_framework import serializers
+
+from apps.employees.models import Employee
 
 from .models import Leave, LeaveBalance
 
@@ -132,3 +136,19 @@ class LeaveBalanceSerializer(serializers.ModelSerializer):
             "used_days",
             "remaining_days",
         )
+
+
+class LeaveBalanceAllocateSerializer(serializers.Serializer):
+    employee = serializers.PrimaryKeyRelatedField(queryset=Employee.objects.all())
+    leave_type = serializers.ChoiceField(choices=Leave.LeaveType.choices)
+    year = serializers.IntegerField(min_value=1900, max_value=9999)
+    allocated_days = serializers.DecimalField(
+        max_digits=5,
+        decimal_places=1,
+        min_value=Decimal("0.0"),
+    )
+
+    def validate_leave_type(self, value):
+        if value == Leave.LeaveType.UNPAID:
+            raise serializers.ValidationError("Unpaid leave does not use a leave balance.")
+        return value

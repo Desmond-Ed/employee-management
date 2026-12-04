@@ -1,35 +1,94 @@
-import { useNavigate } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../hooks/useAuth";
+import api from "../services/api";
 
 const ROLE_META = {
   admin: {
     label: "Admin",
     className: "role-admin",
     workspaceLabel: "Administration",
-    navLabel: "Admin Overview",
+    homePath: "/admin",
   },
   hr: {
     label: "HR",
     className: "role-hr",
     workspaceLabel: "Human Resources",
-    navLabel: "HR Overview",
+    homePath: "/hr",
   },
   employee: {
     label: "Employee",
     className: "role-employee",
     workspaceLabel: "Self-Service",
-    navLabel: "My Workspace",
+    homePath: "/employee",
   },
 };
 
 export default function DashboardLayout({ title, subtitle, actions, children }) {
   const { user, role, logout } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
+  const [unreadCount, setUnreadCount] = useState(0);
   const meta = ROLE_META[role] ?? ROLE_META.employee;
 
-  function handleLogout() {
-    logout();
+  useEffect(() => {
+    if (!user) return undefined;
+    let cancelled = false;
+
+    async function loadUnreadCount() {
+      try {
+        const response = await api.get("/notifications/unread-count/");
+        const count = response.data?.unread_count;
+        if (!cancelled && typeof count === "number") {
+          setUnreadCount(count);
+        }
+      } catch {
+        // Non-fatal: keep shell navigation responsive if unread count fails.
+      }
+    }
+
+    loadUnreadCount();
+    return () => {
+      cancelled = true;
+    };
+  }, [user, location.pathname]);
+
+  async function handleLogout() {
+    await logout();
     navigate("/login", { replace: true });
+  }
+
+  const isAdmin = role === "admin";
+  const isAdminOrHr = role === "admin" || role === "hr";
+
+  const navItems = [
+    { to: meta.homePath, label: "Overview", end: true },
+    { to: "/employees", label: "Employees" },
+    ...(isAdminOrHr ? [{ to: "/departments", label: "Departments" }] : []),
+    { to: "/attendance", label: "Attendance" },
+    { to: "/leaves", label: "Leaves" },
+    { to: "/payroll", label: "Payroll" },
+    { to: "/performance", label: "Performance" },
+    { to: "/notifications", label: "Notifications", badge: unreadCount },
+    ...(isAdmin ? [{ to: "/users", label: "Users" }] : []),
+  ];
+
+  function renderNavLinks() {
+    return navItems.map((item) => (
+      <NavLink
+        key={item.to}
+        to={item.to}
+        end={Boolean(item.end)}
+        className={({ isActive }) => `nav-item${isActive ? " is-active" : ""}`}
+      >
+        <span>{item.label}</span>
+        {typeof item.badge === "number" && item.badge > 0 && (
+          <span className="badge badge-accent font-mono" aria-label={`${item.badge} unread`}>
+            {item.badge}
+          </span>
+        )}
+      </NavLink>
+    ));
   }
 
   return (
@@ -47,10 +106,7 @@ export default function DashboardLayout({ title, subtitle, actions, children }) 
 
         <nav className="sidebar-nav" aria-label="Workspace navigation">
           <div className="nav-section-label">Workspace</div>
-          <div className="nav-item is-active">
-            <span>{meta.navLabel}</span>
-            <span className="badge badge-accent">{meta.label}</span>
-          </div>
+          {renderNavLinks()}
         </nav>
 
         <div className="sidebar-footer">
@@ -84,6 +140,10 @@ export default function DashboardLayout({ title, subtitle, actions, children }) 
             </div>
           </div>
         </header>
+
+        <nav className="mobile-nav" aria-label="Mobile workspace navigation">
+          {renderNavLinks()}
+        </nav>
 
         <main className="app-main">{children}</main>
       </div>

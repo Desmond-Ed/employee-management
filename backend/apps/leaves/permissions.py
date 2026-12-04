@@ -19,7 +19,7 @@ from rest_framework.permissions import SAFE_METHODS, BasePermission
 from apps.accounts.models import User
 
 EMPLOYEE_SELF_SERVICE_ACTIONS = {"create", "cancel", "me"}
-ADMIN_HR_ACTIONS = {"list", "approve", "reject"}
+ADMIN_HR_ACTIONS = {"list", "approve", "reject", "allocate_balance"}
 
 
 class LeavePermission(BasePermission):

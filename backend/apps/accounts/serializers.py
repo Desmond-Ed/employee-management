@@ -7,6 +7,20 @@ from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 User = get_user_model()
 
 
+def _validate_user_password(password, user_data):
+    temp_user = User(
+        email=user_data.get("email", ""),
+        username=user_data.get("username", ""),
+        first_name=user_data.get("first_name", ""),
+        last_name=user_data.get("last_name", ""),
+    )
+    try:
+        validate_password(password, user=temp_user)
+    except DjangoValidationError as exc:
+        raise serializers.ValidationError(list(exc.messages)) from exc
+    return password
+
+
 class UserSerializer(serializers.ModelSerializer):
     """Read-only representation used by /auth/me/. Role is exposed but
     never writable through this serializer."""
@@ -15,6 +29,72 @@ class UserSerializer(serializers.ModelSerializer):
         model = User
         fields = ("id", "email", "username", "first_name", "last_name", "role")
         read_only_fields = fields
+
+
+class AdminUserSerializer(serializers.ModelSerializer):
+    """Admin-only user management representation."""
+
+    employee_code = serializers.CharField(
+        source="employee.employee_code", read_only=True, default=None
+    )
+    employee_name = serializers.CharField(source="employee.name", read_only=True, default=None)
+
+    class Meta:
+        model = User
+        fields = (
+            "id",
+            "email",
+            "username",
+            "first_name",
+            "last_name",
+            "role",
+            "employee",
+            "employee_code",
+            "employee_name",
+            "is_active",
+            "date_joined",
+        )
+        read_only_fields = ("id", "date_joined", "employee_code", "employee_name")
+
+
+class AdminUserCreateSerializer(serializers.ModelSerializer):
+    """Admin-only user creation serializer with password validation."""
+
+    password = serializers.CharField(write_only=True, min_length=8)
+    role = serializers.ChoiceField(
+        choices=User.Role.choices, default=User.Role.EMPLOYEE, required=False
+    )
+    is_active = serializers.BooleanField(default=True, required=False)
+
+    class Meta:
+        model = User
+        fields = (
+            "id",
+            "email",
+            "username",
+            "password",
+            "first_name",
+            "last_name",
+            "role",
+            "employee",
+            "is_active",
+            "date_joined",
+        )
+        read_only_fields = ("id", "date_joined")
+
+    def validate_password(self, value):
+        return _validate_user_password(value, self.initial_data)
+
+    def create(self, validated_data):
+        password = validated_data.pop("password")
+        user = User(**validated_data)
+        user.set_password(password)
+        user.save()
+        return user
+
+
+class LogoutSerializer(serializers.Serializer):
+    refresh = serializers.CharField()
 
 
 class RegisterSerializer(serializers.ModelSerializer):
@@ -40,20 +120,7 @@ class RegisterSerializer(serializers.ModelSerializer):
         # submitted fields, so UserAttributeSimilarityValidator can check
         # the password against email/username/name the same way it would
         # for a real user.
-        temp_user = User(
-            email=self.initial_data.get("email", ""),
-            username=self.initial_data.get("username", ""),
-            first_name=self.initial_data.get("first_name", ""),
-            last_name=self.initial_data.get("last_name", ""),
-        )
-        try:
-            validate_password(value, user=temp_user)
-        except DjangoValidationError as exc:
-            # Django's validator raises its own ValidationError; DRF only
-            # renders a clean 400 for its own exception type, so translate
-            # rather than let this surface as an unhandled 500.
-            raise serializers.ValidationError(list(exc.messages)) from exc
-        return value
+        return _validate_user_password(value, self.initial_data)
 
     def create(self, validated_data):
         password = validated_data.pop("password")

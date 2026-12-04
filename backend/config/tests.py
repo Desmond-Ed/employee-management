@@ -31,7 +31,7 @@ class HealthCheckTests(APITestCase):
 
 class OpenAPISchemaAndDocsTests(APITestCase):
     def test_schema_endpoint_returns_valid_openapi_schema(self):
-        resp = self.client.get("/api/schema/")
+        resp = self.client.get("/api/v1/schema/")
         self.assertEqual(resp.status_code, 200)
         schema = yaml.safe_load(resp.content)
         self.assertIn("openapi", schema)
@@ -42,13 +42,13 @@ class OpenAPISchemaAndDocsTests(APITestCase):
         self.assertIn("/api/v1/payroll/", schema["paths"])
 
     def test_docs_endpoint_returns_200(self):
-        resp = self.client.get("/api/docs/")
+        resp = self.client.get("/api/v1/docs/")
         self.assertEqual(resp.status_code, 200)
 
 
 class CeleryPayrollTaskTests(APITestCase):
     def test_celery_app_exported(self):
-        self.assertEqual(celery_app.main, "config")
+        self.assertEqual(celery_app.main, "ems")
 
     @override_settings(CELERY_TASK_ALWAYS_EAGER=True)
     def test_notify_period_processed_task_executes_eagerly(self):

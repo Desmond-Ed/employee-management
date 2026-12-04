@@ -47,7 +47,9 @@ api.interceptors.response.use(
     const originalRequest = error.config;
     const url = originalRequest?.url || "";
     const isAuthEndpoint =
-      url.includes("/auth/login/") || url.includes("/auth/refresh/");
+      url.includes("/auth/login/") ||
+      url.includes("/auth/refresh/") ||
+      url.includes("/auth/logout/");
 
     if (
       error.response?.status === 401 &&

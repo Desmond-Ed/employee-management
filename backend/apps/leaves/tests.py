@@ -542,3 +542,118 @@ class LeaveHardeningTests(APITestCase):
         self.assertEqual(self.client.delete(f"/api/v1/leaves/{leave.id}/").status_code, 403)
         self.client.force_authenticate(user=self.emp_user)
         self.assertEqual(self.client.delete(f"/api/v1/leaves/{leave.id}/").status_code, 403)
+
+
+class LeaveBalanceAllocateTests(APITestCase):
+    def setUp(self):
+        self.dept = Department.objects.create(name="Engineering", budget=100000)
+        self.employee, self.emp_user = _make_employee_with_user("EMP001", "e1@test.com", self.dept)
+        self.hr = User.objects.create_user(
+            username="hr_alloc", email="hr_alloc@test.com", password="pw12345", role=User.Role.HR
+        )
+        self.admin = User.objects.create_user(
+            username="admin_alloc",
+            email="admin_alloc@test.com",
+            password="pw12345",
+            role=User.Role.ADMIN,
+        )
+
+    def test_employee_forbidden_from_allocating_balance(self):
+        self.client.force_authenticate(user=self.emp_user)
+        resp = self.client.post(
+            "/api/v1/leaves/allocate-balance/",
+            {
+                "employee": self.employee.id,
+                "leave_type": "casual",
+                "year": 2026,
+                "allocated_days": "12.0",
+            },
+            format="json",
+        )
+        self.assertEqual(resp.status_code, 403)
+
+    def test_admin_and_hr_can_allocate_and_update_balance(self):
+        self.client.force_authenticate(user=self.hr)
+        create_resp = self.client.post(
+            "/api/v1/leaves/allocate-balance/",
+            {
+                "employee": self.employee.id,
+                "leave_type": "casual",
+                "year": 2026,
+                "allocated_days": "12.0",
+            },
+            format="json",
+        )
+        self.assertEqual(create_resp.status_code, 200)
+        self.assertEqual(create_resp.data["allocated_days"], "12.0")
+        self.assertEqual(create_resp.data["remaining_days"], "12.0")
+
+        self.client.force_authenticate(user=self.admin)
+        update_resp = self.client.post(
+            "/api/v1/leaves/allocate-balance/",
+            {
+                "employee": self.employee.id,
+                "leave_type": "casual",
+                "year": 2026,
+                "allocated_days": "15.0",
+            },
+            format="json",
+        )
+        self.assertEqual(update_resp.status_code, 200)
+        self.assertEqual(update_resp.data["allocated_days"], "15.0")
+        self.assertEqual(
+            LeaveBalance.objects.filter(
+                employee=self.employee, leave_type="casual", year=2026
+            ).count(),
+            1,
+        )
+
+    def test_allocated_days_below_used_days_returns_400(self):
+        LeaveBalance.objects.create(
+            employee=self.employee,
+            leave_type="sick",
+            year=2026,
+            allocated_days=Decimal("10.0"),
+            used_days=Decimal("6.0"),
+        )
+        self.client.force_authenticate(user=self.hr)
+        resp = self.client.post(
+            "/api/v1/leaves/allocate-balance/",
+            {
+                "employee": self.employee.id,
+                "leave_type": "sick",
+                "year": 2026,
+                "allocated_days": "5.0",
+            },
+            format="json",
+        )
+        self.assertEqual(resp.status_code, 400)
+        self.assertEqual(
+            resp.data["detail"], "allocated_days cannot be less than already used_days."
+        )
+
+    def test_negative_allocated_days_and_unpaid_rejected_with_400(self):
+        self.client.force_authenticate(user=self.admin)
+        neg_resp = self.client.post(
+            "/api/v1/leaves/allocate-balance/",
+            {
+                "employee": self.employee.id,
+                "leave_type": "casual",
+                "year": 2026,
+                "allocated_days": "-1.0",
+            },
+            format="json",
+        )
+        self.assertEqual(neg_resp.status_code, 400)
+
+        unpaid_resp = self.client.post(
+            "/api/v1/leaves/allocate-balance/",
+            {
+                "employee": self.employee.id,
+                "leave_type": "unpaid",
+                "year": 2026,
+                "allocated_days": "5.0",
+            },
+            format="json",
+        )
+        self.assertEqual(unpaid_resp.status_code, 400)
