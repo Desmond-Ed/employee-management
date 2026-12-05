@@ -1,0 +1,74 @@
+# Production Deployment Guide
+
+This guide covers deploying the Employee Management System (Django + DRF backend, Celery worker, PostgreSQL 16, Redis 7, and React Vite frontend).
+
+---
+
+## Target Topology
+
+```mermaid
+flowchart LR
+    CDN["Frontend Static Host (Vercel / Netlify / Nginx)"] -->|HTTPS API calls| Web["Backend Web Service (Gunicorn + Django)"]
+    Web --> PG["Managed PostgreSQL 16"]
+    Web --> Redis["Managed Redis 7"]
+    Worker["Celery Worker Service"] --> Redis
+    Worker --> PG
+```
+
+- **Backend Web**: WSGI server (e.g. `gunicorn config.wsgi:application`) serving `/api/v1/`, `/admin/`, `/health/`, and static assets via **WhiteNoise**.
+- **Celery Worker**: Separate background process running `celery -A config worker -l info` against the same `DATABASE_URL` and `CELERY_BROKER_URL`.
+- **Frontend**: Static build (`npm run build` → `frontend/dist/`) served over HTTPS with SPA fallback routing to `index.html`.
+
+---
+
+## Required Production Environment Variables
+
+### Backend (Web & Celery Worker)
+
+| Variable | Example / Requirement |
+|---|---|
+| `SECRET_KEY` | High-entropy random string (never reuse the dev key) |
+| `DEBUG` | `False` |
+| `ALLOWED_HOSTS` | `api.example.com` (comma-separated) |
+| `DATABASE_URL` | `postgres://<user>:<password>@<host>:5432/<db>?sslmode=require` |
+| `CORS_ALLOWED_ORIGINS` | `https://app.example.com` (comma-separated, no trailing slash) |
+| `TIME_ZONE` | `UTC` (or organization timezone) |
+| `CELERY_BROKER_URL` | `redis://<host>:6379/0` (or `rediss://...` with TLS) |
+| `CELERY_RESULT_BACKEND` | Same as `CELERY_BROKER_URL` |
+| `CELERY_TASK_ALWAYS_EAGER` | `False` |
+| `SECURE_SSL_REDIRECT` | `True` (default when `DEBUG=False`; `/health/` is exempt) |
+
+### Frontend (Build-Time)
+
+| Variable | Example |
+|---|---|
+| `VITE_API_URL` | `https://api.example.com/api/v1` |
+
+---
+
+## Automatic Security Hardening (`DEBUG=False`)
+
+When `DEBUG=False`, `backend/config/settings.py` automatically enables:
+- `SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")`
+- `SECURE_SSL_REDIRECT = True` (with `^health/$` exempt for load-balancer health probes)
+- `SESSION_COOKIE_SECURE = True` and `CSRF_COOKIE_SECURE = True`
+- `SECURE_HSTS_SECONDS = 31536000` (1 year), `SECURE_HSTS_INCLUDE_SUBDOMAINS = True`, `SECURE_HSTS_PRELOAD = True`
+- `WhiteNoiseMiddleware` with `CompressedManifestStaticFilesStorage`
+
+---
+
+## Release Checklist
+
+1. **Pre-deploy**
+   - Verify CI is green (`ruff check .`, `manage.py check`, `pytest`, `npx oxlint`, `npm run build`).
+   - Run `python manage.py check --deploy` with production env vars to confirm zero security warnings.
+2. **Database & Static Assets**
+   - Run `python manage.py migrate --noinput` before switching traffic.
+   - Run `python manage.py collectstatic --noinput`.
+3. **Bootstrap Initial Admin (First Deploy Only)**
+   - Run `python manage.py createsuperuser` — `UserManager.create_superuser()` automatically sets `role = "admin"`.
+4. **Post-deploy Smoke Checks**
+   - `GET https://<api-host>/health/` → `200 OK` with `{"status": "ok", "database": "ok"}`.
+   - `GET https://<api-host>/api/v1/docs/` → OpenAPI Swagger UI loads.
+   - Confirm Celery worker is connected to Redis and processing `notify_period_processed_task`.
+   - Log in via the frontend as Admin, HR, and Employee to verify JWT auth, CORS (`Content-Disposition` exposed for CSV/PDF downloads), and role redirects.
