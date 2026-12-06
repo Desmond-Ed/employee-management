@@ -11,7 +11,7 @@ class DepartmentSerializer(serializers.ModelSerializer):
         model = Department
         fields = ("id", "name", "manager", "manager_name", "budget", "employee_count")
 
-    def get_employee_count(self, obj):
+    def get_employee_count(self, obj) -> int:
         # DepartmentViewSet.queryset annotates employee_count so list/
         # retrieve avoid a per-row query; fall back to a direct count for
         # instances that didn't come through that queryset (e.g. the

@@ -1,6 +1,8 @@
 import re
 
 from django.utils import timezone
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -66,6 +68,7 @@ class DashboardSummaryView(APIView):
 
     permission_classes = [IsAuthenticated]
 
+    @extend_schema(responses={200: OpenApiTypes.OBJECT})
     def get(self, request):
         if request.user.role in (User.Role.ADMIN, User.Role.HR):
             return Response(get_admin_hr_dashboard_summary())
@@ -77,6 +80,14 @@ class EmployeesReportView(APIView):
 
     permission_classes = [IsAdminOrHR]
 
+    @extend_schema(
+        parameters=[
+            OpenApiParameter("department", OpenApiTypes.INT, required=False),
+            OpenApiParameter("status", OpenApiTypes.STR, required=False),
+            OpenApiParameter("export", OpenApiTypes.STR, required=False, enum=["csv"]),
+        ],
+        responses={200: OpenApiTypes.OBJECT},
+    )
     def get(self, request):
         department_id, err = _parse_int_param(request, "department", min_val=1)
         if err is not None:
@@ -94,6 +105,15 @@ class AttendanceReportView(APIView):
 
     permission_classes = [IsAdminOrHR]
 
+    @extend_schema(
+        parameters=[
+            OpenApiParameter("month", OpenApiTypes.INT, required=False),
+            OpenApiParameter("year", OpenApiTypes.INT, required=False),
+            OpenApiParameter("department", OpenApiTypes.INT, required=False),
+            OpenApiParameter("export", OpenApiTypes.STR, required=False, enum=["csv"]),
+        ],
+        responses={200: OpenApiTypes.OBJECT},
+    )
     def get(self, request):
         today = timezone.localdate()
         month, err = _parse_int_param(request, "month", default=today.month, min_val=1, max_val=12)
@@ -117,6 +137,15 @@ class LeavesReportView(APIView):
 
     permission_classes = [IsAdminOrHR]
 
+    @extend_schema(
+        parameters=[
+            OpenApiParameter("year", OpenApiTypes.INT, required=False),
+            OpenApiParameter("status", OpenApiTypes.STR, required=False),
+            OpenApiParameter("leave_type", OpenApiTypes.STR, required=False),
+            OpenApiParameter("export", OpenApiTypes.STR, required=False, enum=["csv"]),
+        ],
+        responses={200: OpenApiTypes.OBJECT},
+    )
     def get(self, request):
         year, err = _parse_int_param(request, "year", min_val=1, max_val=9999)
         if err is not None:
@@ -137,6 +166,15 @@ class PayrollReportView(APIView):
 
     permission_classes = [IsAdminOrHR]
 
+    @extend_schema(
+        parameters=[
+            OpenApiParameter("period", OpenApiTypes.INT, required=False),
+            OpenApiParameter("year", OpenApiTypes.INT, required=False),
+            OpenApiParameter("month", OpenApiTypes.INT, required=False),
+            OpenApiParameter("export", OpenApiTypes.STR, required=False, enum=["csv"]),
+        ],
+        responses={200: OpenApiTypes.OBJECT},
+    )
     def get(self, request):
         period_id, err = _parse_int_param(request, "period", min_val=1)
         if err is not None:

@@ -109,7 +109,7 @@ class PayrollSerializer(serializers.ModelSerializer):
         )
         read_only_fields = ("generated_on", "updated_on")
 
-    def get_period_label(self, obj):
+    def get_period_label(self, obj) -> str:
         return date(obj.period.year, obj.period.month, 1).strftime("%B %Y")
 
     def validate(self, attrs):
