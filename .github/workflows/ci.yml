@@ -26,7 +26,7 @@ jobs:
           --health-timeout 5s
           --health-retries 5
     env:
-      SECRET_KEY: ci-test-key
+      SECRET_KEY: ci-test-secret-key-at-least-32-bytes-long
       DEBUG: "True"
       ALLOWED_HOSTS: localhost,127.0.0.1
       DATABASE_URL: postgres://ems_user:ems_password@localhost:5432/ems_db
@@ -45,6 +45,9 @@ jobs:
 
       - name: Lint (ruff)
         run: ruff check .
+
+      - name: Check pending migrations
+        run: python manage.py makemigrations --check --dry-run
 
       - name: Run migrations
         run: python manage.py migrate

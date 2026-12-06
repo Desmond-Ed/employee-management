@@ -70,7 +70,12 @@ export default function DashboardLayout({ title, subtitle, actions, children }) 
     { to: "/payroll", label: "Payroll" },
     { to: "/performance", label: "Performance" },
     { to: "/notifications", label: "Notifications", badge: unreadCount },
-    ...(isAdmin ? [{ to: "/users", label: "Users" }] : []),
+    ...(isAdmin
+      ? [
+          { to: "/users", label: "Users" },
+          { to: "/audit", label: "Audit Log" },
+        ]
+      : []),
   ];
 
   function renderNavLinks() {

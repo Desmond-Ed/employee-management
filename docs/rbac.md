@@ -59,7 +59,7 @@ Every **No** cell is expected to have an automated backend test asserting `403 F
 | `/admin` | `admin` |
 | `/hr` | `hr` |
 | `/employee` | `employee` |
-| `/users` | `admin` |
+| `/users`, `/audit` | `admin` |
 | `/departments` | `admin`, `hr` |
 | `/employees`, `/attendance`, `/leaves`, `/payroll`, `/performance`, `/notifications` | `admin`, `hr`, `employee` (UI adapts to role) |
 

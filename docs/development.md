@@ -65,7 +65,7 @@ npm run dev
 
 | Variable | Default | Description |
 |---|---|---|
-| `SECRET_KEY` | `dev-only-insecure-key-change-me` | Django secret key — **must** be rotated in production |
+| `SECRET_KEY` | `dev-only-insecure-key-change-me-in-prod` | Django secret key (≥32 bytes) — **must** be rotated in production |
 | `DEBUG` | `True` | Set `False` in production to enable HSTS, SSL redirect, and secure cookies |
 | `ALLOWED_HOSTS` | `localhost,127.0.0.1` | Comma-separated hostnames |
 | `DATABASE_URL` | `postgres://ems_user:ems_password@localhost:5432/ems_db` | Parsed via `dj-database-url` |

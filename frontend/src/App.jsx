@@ -14,6 +14,7 @@ import PayrollPage from "./pages/PayrollPage";
 import PerformancePage from "./pages/PerformancePage";
 import NotificationsPage from "./pages/NotificationsPage";
 import UsersPage from "./pages/UsersPage";
+import AuditLogPage from "./pages/AuditLogPage";
 
 export default function App() {
   return (
@@ -109,6 +110,14 @@ export default function App() {
             element={
               <ProtectedRoute allowedRoles={["admin"]}>
                 <UsersPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/audit"
+            element={
+              <ProtectedRoute allowedRoles={["admin"]}>
+                <AuditLogPage />
               </ProtectedRoute>
             }
           />
