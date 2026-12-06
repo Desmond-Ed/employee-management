@@ -2,9 +2,11 @@
 
 All notable changes to the Employee Management System are tracked here by delivery phase.
 
-## Phase 15 — Core Workflow & Full Page UI Tests
+## Phase 15 — Core Workflow, Dashboard & Auth Interceptor Tests
 - Added Vitest + React Testing Library coverage for core workflow pages: `EmployeesPage`, `AttendancePage`, `LeavesPage`, `PayrollPage`, and `PerformancePage`.
 - Added Vitest coverage for remaining workspace pages: `DepartmentsPage`, `UsersPage`, `NotificationsPage`, and `LoginPage`.
+- Added Vitest coverage for `ReportExportCard` (`?export=csv` verification and error surfacing), role dashboards (`AdminDashboard`, `HRDashboard`, `EmployeeDashboard`), and `api.js` (JWT Bearer attachment, single-flight 401 refresh + concurrent request queueing, failed-refresh cleanup, and auth endpoint bypass).
+- Synced `README.md` Build Status table with Phase 15.
 
 ## Phase 14 — Self-Service Profile & Release Docs Sync
 - Added `PATCH /api/v1/auth/me/` with `UserProfileUpdateSerializer` allowing authenticated users to update only `first_name` and `last_name` (ignoring/blocking `role`, `email`, and account flag mutations).

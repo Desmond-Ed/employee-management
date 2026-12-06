@@ -93,6 +93,7 @@ employee-management/
 | 12 | React `ErrorBoundary`, critical-path UI tests, and database query indexes | Done |
 | 13 | Scoped auth throttling, Redis `/health/` probe, `X-Request-ID` & structured JSON logging | Done |
 | 14 | Self-service profile update (`PATCH /auth/me/`), `/profile` page, README & `CHANGELOG.md` sync | Done |
+| 15 | Full frontend workflow, role dashboard, CSV export, and Axios JWT refresh interceptor tests | Done |
 
 ## Verification
 
