@@ -63,6 +63,7 @@ AUTH_USER_MODEL = "accounts.User"
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    "config.middleware.RequestIDLoggingMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",
     "corsheaders.middleware.CorsMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
@@ -154,10 +155,15 @@ REST_FRAMEWORK = {
     "DEFAULT_THROTTLE_CLASSES": [
         "rest_framework.throttling.AnonRateThrottle",
         "rest_framework.throttling.UserRateThrottle",
+        "rest_framework.throttling.ScopedRateThrottle",
     ],
     "DEFAULT_THROTTLE_RATES": {
-        "anon": "20/min",
-        "user": "1000/day",
+        "anon": os.environ.get("THROTTLE_RATE_ANON", "20/min"),
+        "user": os.environ.get("THROTTLE_RATE_USER", "1000/day"),
+        "auth_login": os.environ.get("THROTTLE_RATE_AUTH_LOGIN", "5/min"),
+        "auth_register": os.environ.get("THROTTLE_RATE_AUTH_REGISTER", "5/min"),
+        "auth_refresh": os.environ.get("THROTTLE_RATE_AUTH_REFRESH", "20/min"),
+        "auth_change_password": os.environ.get("THROTTLE_RATE_AUTH_CHANGE_PASSWORD", "5/min"),
     },
 }
 
@@ -183,7 +189,7 @@ CORS_ALLOWED_ORIGINS = [
     for origin in os.environ.get("CORS_ALLOWED_ORIGINS", "http://localhost:5173").split(",")
     if origin
 ]
-CORS_EXPOSE_HEADERS = ["Content-Disposition"]
+CORS_EXPOSE_HEADERS = ["Content-Disposition", "X-Request-ID"]
 
 # ---------------------------------------------------------------------------
 # Celery
@@ -207,21 +213,37 @@ if not DEBUG:
     SECURE_HSTS_PRELOAD = True
 
 # ---------------------------------------------------------------------------
-# Logging — structured-ish console logging from day one, per process doc
+# Logging — structured JSON in production, readable text in local dev
 # ---------------------------------------------------------------------------
+LOG_FORMAT = os.environ.get("LOG_FORMAT", "text" if DEBUG else "json").lower()
+_ACTIVE_LOG_FORMATTER = "json" if LOG_FORMAT == "json" else "verbose"
+
 LOGGING = {
     "version": 1,
     "disable_existing_loggers": False,
+    "filters": {
+        "request_id": {
+            "()": "config.logging.RequestIDFilter",
+        },
+    },
     "formatters": {
         "verbose": {
-            "format": "%(asctime)s [%(levelname)s] %(name)s: %(message)s",
+            "format": "%(asctime)s [%(levelname)s] [%(request_id)s] %(name)s: %(message)s",
+        },
+        "json": {
+            "()": "config.logging.JsonLogFormatter",
         },
     },
     "handlers": {
-        "console": {"class": "logging.StreamHandler", "formatter": "verbose"},
+        "console": {
+            "class": "logging.StreamHandler",
+            "formatter": _ACTIVE_LOG_FORMATTER,
+            "filters": ["request_id"],
+        },
     },
     "root": {"handlers": ["console"], "level": "INFO"},
     "loggers": {
         "django": {"handlers": ["console"], "level": "INFO", "propagate": False},
+        "ems.request": {"handlers": ["console"], "level": "INFO", "propagate": False},
     },
 }
