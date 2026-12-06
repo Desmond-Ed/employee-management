@@ -402,6 +402,71 @@ class SeedEmsDataCommandTests(APITestCase):
         self.assertEqual(Employee.objects.count(), 3)
 
 
+class ProfileUpdateTests(APITestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(
+            username="profileuser",
+            email="profile@example.com",
+            password="OldPassword#99",
+            first_name="Initial",
+            last_name="Name",
+            role=User.Role.EMPLOYEE,
+        )
+
+    def test_patch_me_requires_authentication(self):
+        resp = self.client.patch(
+            "/api/v1/auth/me/",
+            {"first_name": "Updated"},
+            format="json",
+        )
+        self.assertEqual(resp.status_code, 401)
+
+    def test_patch_me_updates_first_and_last_name_and_trims_whitespace(self):
+        self.client.force_authenticate(user=self.user)
+        resp = self.client.patch(
+            "/api/v1/auth/me/",
+            {"first_name": "  Ada  ", "last_name": "  Lovelace  "},
+            format="json",
+        )
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.data["first_name"], "Ada")
+        self.assertEqual(resp.data["last_name"], "Lovelace")
+        self.assertEqual(resp.data["role"], User.Role.EMPLOYEE)
+
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.first_name, "Ada")
+        self.assertEqual(self.user.last_name, "Lovelace")
+
+    def test_patch_me_blocks_privilege_escalation_and_protected_fields(self):
+        self.client.force_authenticate(user=self.user)
+        resp = self.client.patch(
+            "/api/v1/auth/me/",
+            {
+                "first_name": "Grace",
+                "role": User.Role.ADMIN,
+                "is_active": False,
+                "is_staff": True,
+                "is_superuser": True,
+                "email": "hacked@test.com",
+                "employee": 999,
+            },
+            format="json",
+        )
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.data["first_name"], "Grace")
+        self.assertEqual(resp.data["role"], User.Role.EMPLOYEE)
+        self.assertEqual(resp.data["email"], "profile@example.com")
+
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.first_name, "Grace")
+        self.assertEqual(self.user.role, User.Role.EMPLOYEE)
+        self.assertTrue(self.user.is_active)
+        self.assertFalse(self.user.is_staff)
+        self.assertFalse(self.user.is_superuser)
+        self.assertEqual(self.user.email, "profile@example.com")
+        self.assertIsNone(self.user.employee)
+
+
 class AuthThrottleTests(APITestCase):
     def test_login_endpoint_is_rate_limited(self):
         for _ in range(5):

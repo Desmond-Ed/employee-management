@@ -28,6 +28,16 @@ export function AuthProvider({ children }) {
     return me;
   }
 
+  function updateUser(nextUser) {
+    setUser((prev) => (prev ? { ...prev, ...nextUser } : nextUser));
+  }
+
+  async function refreshUser() {
+    const me = await authService.fetchMe();
+    setUser(me);
+    return me;
+  }
+
   function logout() {
     const logoutPromise = authService.logout();
     setUser(null);
@@ -35,7 +45,9 @@ export function AuthProvider({ children }) {
   }
 
   return (
-    <AuthContext.Provider value={{ user, role: user?.role ?? null, loading, login, logout }}>
+    <AuthContext.Provider
+      value={{ user, role: user?.role ?? null, loading, login, logout, updateUser, refreshUser }}
+    >
       {children}
     </AuthContext.Provider>
   );

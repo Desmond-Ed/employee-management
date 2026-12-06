@@ -26,6 +26,11 @@ export async function fetchMe() {
   return data;
 }
 
+export async function updateMe(payload) {
+  const { data } = await api.patch("/auth/me/", payload);
+  return data;
+}
+
 export async function logout() {
   const refresh = localStorage.getItem("refresh_token");
   try {

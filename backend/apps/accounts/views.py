@@ -16,6 +16,7 @@ from .serializers import (
     LogoutSerializer,
     RegisterSerializer,
     RoleAwareTokenObtainPairSerializer,
+    UserProfileUpdateSerializer,
     UserSerializer,
 )
 
@@ -78,6 +79,13 @@ class MeView(APIView):
     @extend_schema(responses=UserSerializer)
     def get(self, request):
         return Response(UserSerializer(request.user).data)
+
+    @extend_schema(request=UserProfileUpdateSerializer, responses=UserSerializer)
+    def patch(self, request):
+        serializer = UserProfileUpdateSerializer(request.user, data=request.data, partial=True)
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+        return Response(UserSerializer(request.user).data, status=status.HTTP_200_OK)
 
 
 class ChangePasswordView(APIView):

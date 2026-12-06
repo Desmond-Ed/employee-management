@@ -72,6 +72,7 @@ export default function DashboardLayout({ title, subtitle, actions, children }) 
     { to: "/payroll", label: "Payroll" },
     { to: "/performance", label: "Performance" },
     { to: "/notifications", label: "Notifications", badge: unreadCount },
+    { to: "/profile", label: "Profile" },
     ...(isAdmin
       ? [
           { to: "/users", label: "Users" },
@@ -119,6 +120,11 @@ export default function DashboardLayout({ title, subtitle, actions, children }) 
         <div className="sidebar-footer">
           <div className="user-meta">
             <span className="badge badge-accent">{meta.label}</span>
+            {(user?.first_name || user?.last_name) && (
+              <span className="user-email" style={{ fontWeight: 600 }}>
+                {[user?.first_name, user?.last_name].filter(Boolean).join(" ")}
+              </span>
+            )}
             <span className="user-email" title={user?.email || ""}>
               {user?.email || "Signed in"}
             </span>

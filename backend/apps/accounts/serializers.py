@@ -31,6 +31,33 @@ class UserSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
 
+class UserProfileUpdateSerializer(serializers.ModelSerializer):
+    """Self-service profile serializer for PATCH /auth/me/. Only first_name
+    and last_name are writable; role, email, employee, and account flags are
+    never accepted from client input."""
+
+    first_name = serializers.CharField(
+        required=False, allow_blank=True, max_length=150, trim_whitespace=True
+    )
+    last_name = serializers.CharField(
+        required=False, allow_blank=True, max_length=150, trim_whitespace=True
+    )
+
+    class Meta:
+        model = User
+        fields = ("first_name", "last_name")
+
+    def update(self, instance, validated_data):
+        update_fields = []
+        for field in ("first_name", "last_name"):
+            if field in validated_data:
+                setattr(instance, field, validated_data[field])
+                update_fields.append(field)
+        if update_fields:
+            instance.save(update_fields=update_fields)
+        return instance
+
+
 class AdminUserSerializer(serializers.ModelSerializer):
     """Admin-only user management representation."""
 
