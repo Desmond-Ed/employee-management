@@ -40,14 +40,16 @@ Set `SECURE_SSL_REDIRECT="True"` when terminating HTTPS at a reverse proxy/load 
 
 | Variable | Example / Requirement |
 |---|---|
-| `SECRET_KEY` | High-entropy random string (never reuse the dev key) |
+| `SECRET_KEY` | High-entropy random string (minimum 32 chars; startup fails if missing/default/short when `DEBUG=False`) |
 | `DEBUG` | `False` |
 | `ALLOWED_HOSTS` | `api.example.com` (comma-separated) |
 | `DATABASE_URL` | `postgres://<user>:<password>@<host>:5432/<db>?sslmode=require` |
 | `CORS_ALLOWED_ORIGINS` | `https://app.example.com` (comma-separated, no trailing slash) |
+| `CSRF_TRUSTED_ORIGINS` | `https://api.example.com,https://app.example.com` (comma-separated, optional) |
 | `TIME_ZONE` | `UTC` (or organization timezone) |
 | `CELERY_BROKER_URL` | `redis://<host>:6379/0` (or `rediss://...` with TLS) |
 | `CELERY_RESULT_BACKEND` | Same as `CELERY_BROKER_URL` |
+| `REDIS_CACHE_URL` | Optional override for distributed Redis cache/throttling (defaults to `CELERY_BROKER_URL` when `CELERY_TASK_ALWAYS_EAGER=False`) |
 | `CELERY_TASK_ALWAYS_EAGER` | `False` |
 | `SECURE_SSL_REDIRECT` | `True` (default when `DEBUG=False`; `/health/` is exempt) |
 | `LOG_FORMAT` | `json` (default when `DEBUG=False`; `text` in local dev) |
@@ -69,6 +71,10 @@ When `DEBUG=False`, `backend/config/settings.py` automatically enables:
 - `SESSION_COOKIE_SECURE = True` and `CSRF_COOKIE_SECURE = True`
 - `SECURE_HSTS_SECONDS = 31536000` (1 year), `SECURE_HSTS_INCLUDE_SUBDOMAINS = True`, `SECURE_HSTS_PRELOAD = True`
 - `WhiteNoiseMiddleware` with `CompressedManifestStaticFilesStorage`
+- `SECRET_KEY` length/default guard (raises `ImproperlyConfigured` if missing, dev fallback, or `< 32` chars)
+- `REST_FRAMEWORK["DEFAULT_RENDERER_CLASSES"] = ("rest_framework.renderers.JSONRenderer",)` (Browsable API disabled)
+- `SPECTACULAR_SETTINGS["SERVE_PERMISSIONS"] = ["rest_framework.permissions.IsAuthenticated"]`
+- Distributed `RedisCache` when `REDIS_CACHE_URL` is set or `CELERY_TASK_ALWAYS_EAGER=False` (shared DRF throttle counters across Gunicorn workers)
 
 ---
 

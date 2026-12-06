@@ -2,6 +2,14 @@
 
 All notable changes to the Employee Management System are tracked here by delivery phase.
 
+## Phase 16 — Production Hardening & Zero-Warning Release
+- Added distributed `RedisCache` configuration in `settings.py` (when `REDIS_CACHE_URL` is set or `CELERY_TASK_ALWAYS_EAGER=False`) with `LocMemCache` fallback for local dev/test.
+- Enforced strict production `SECRET_KEY` validation (`ImproperlyConfigured` if missing, dev fallback, or `< 32` chars when `DEBUG=False`), `JSONRenderer`-only DRF responses, authenticated-only OpenAPI schema/docs, and env-driven `CSRF_TRUSTED_ORIGINS`.
+- Upgraded `/health/` to execute a live `SELECT 1` database query to detect stale pooled connections.
+- Eliminated all `drf_spectacular` warnings (`manage.py check --deploy` → 0 issues) via `AuditAwareJWTAuthenticationScheme`, serializer return annotations, and `@extend_schema` on report `APIView`s.
+- Hardened `frontend/nginx.conf` (gzip, security headers preserved across location blocks, `no-cache` on `index.html`) and `docker-compose.prod.yml` (backend `/health/` check, `service_healthy` dependency, Gunicorn timeout & stdout/stderr logging).
+- Added production hardening & OpenAPI tests in `backend/config/tests.py` and synced `.env.example`, `docs/deployment.md`, `README.md`, and `CHANGELOG.md`.
+
 ## Phase 15 — Core Workflow, Dashboard & Auth Interceptor Tests
 - Added Vitest + React Testing Library coverage for core workflow pages: `EmployeesPage`, `AttendancePage`, `LeavesPage`, `PayrollPage`, and `PerformancePage`.
 - Added Vitest coverage for remaining workspace pages: `DepartmentsPage`, `UsersPage`, `NotificationsPage`, and `LoginPage`.
