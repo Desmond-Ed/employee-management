@@ -29,7 +29,8 @@ def _check_redis():
 
 def health_check(request):
     try:
-        connection.ensure_connection()
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT 1")
         db_status = "ok"
     except DatabaseError:
         db_status = "unavailable"

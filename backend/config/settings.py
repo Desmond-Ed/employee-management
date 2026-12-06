@@ -10,14 +10,54 @@ from datetime import timedelta
 from pathlib import Path
 
 import dj_database_url
+from django.core.exceptions import ImproperlyConfigured
 from dotenv import load_dotenv
 
 load_dotenv()
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
-SECRET_KEY = os.environ.get("SECRET_KEY", "dev-only-insecure-key-change-me-in-prod")
+_DEV_FALLBACK_SECRET_KEY = "dev-only-insecure-key-change-me-in-prod"
+
+
+def _validate_secret_key(secret_key, *, debug):
+    """Reject missing, default, or short SECRET_KEY values when DEBUG=False."""
+    if not debug:
+        if (
+            not secret_key
+            or secret_key == _DEV_FALLBACK_SECRET_KEY
+            or len(secret_key) < 32
+        ):
+            raise ImproperlyConfigured(
+                "SECRET_KEY must be set to a unique value of at least 32 characters when DEBUG=False."
+            )
+    return secret_key
+
+
+def _build_caches(*, redis_cache_url, celery_broker_url, celery_always_eager):
+    """Use RedisCache when REDIS_CACHE_URL is set or Celery is non-eager; else LocMemCache."""
+    location = (redis_cache_url or "").strip()
+    if not location and not celery_always_eager:
+        location = (celery_broker_url or "").strip()
+    if location:
+        return {
+            "default": {
+                "BACKEND": "django.core.cache.backends.redis.RedisCache",
+                "LOCATION": location,
+            }
+        }
+    return {
+        "default": {
+            "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+        }
+    }
+
+
 DEBUG = os.environ.get("DEBUG", "True") == "True"
+SECRET_KEY = _validate_secret_key(
+    os.environ.get("SECRET_KEY", _DEV_FALLBACK_SECRET_KEY),
+    debug=DEBUG,
+)
 ALLOWED_HOSTS = [
     h.strip()
     for h in os.environ.get("ALLOWED_HOSTS", "localhost,127.0.0.1").split(",")
@@ -171,7 +211,17 @@ SPECTACULAR_SETTINGS = {
     "TITLE": "Employee Management System API",
     "VERSION": "1.0.0",
     "SERVE_INCLUDE_SCHEMA": False,
+    "SERVE_PERMISSIONS": [
+        "rest_framework.permissions.AllowAny"
+        if DEBUG
+        else "rest_framework.permissions.IsAuthenticated"
+    ],
 }
+
+if not DEBUG:
+    REST_FRAMEWORK["DEFAULT_RENDERER_CLASSES"] = (
+        "rest_framework.renderers.JSONRenderer",
+    )
 
 SIMPLE_JWT = {
     "ACCESS_TOKEN_LIFETIME": timedelta(minutes=15),
@@ -190,14 +240,26 @@ CORS_ALLOWED_ORIGINS = [
     if origin
 ]
 CORS_EXPOSE_HEADERS = ["Content-Disposition", "X-Request-ID"]
+CSRF_TRUSTED_ORIGINS = [
+    origin.strip()
+    for origin in os.environ.get("CSRF_TRUSTED_ORIGINS", "").split(",")
+    if origin.strip()
+]
 
 # ---------------------------------------------------------------------------
-# Celery
+# Celery & Distributed Cache
 # ---------------------------------------------------------------------------
 CELERY_BROKER_URL = os.environ.get("CELERY_BROKER_URL", "redis://localhost:6379/0")
 CELERY_RESULT_BACKEND = os.environ.get("CELERY_RESULT_BACKEND", CELERY_BROKER_URL)
 CELERY_TASK_ALWAYS_EAGER = os.environ.get("CELERY_TASK_ALWAYS_EAGER", "True") == "True"
 CELERY_TASK_EAGER_PROPAGATES = True
+
+REDIS_CACHE_URL = os.environ.get("REDIS_CACHE_URL", "")
+CACHES = _build_caches(
+    redis_cache_url=REDIS_CACHE_URL,
+    celery_broker_url=CELERY_BROKER_URL,
+    celery_always_eager=CELERY_TASK_ALWAYS_EAGER,
+)
 
 # ---------------------------------------------------------------------------
 # Production Security Hardening
