@@ -30,6 +30,7 @@ class RegisterView(generics.CreateAPIView):
 
     serializer_class = RegisterSerializer
     permission_classes = [permissions.AllowAny]
+    throttle_scope = "auth_register"
 
 
 class LoginView(TokenObtainPairView):
@@ -38,6 +39,7 @@ class LoginView(TokenObtainPairView):
     frontend reads it from there rather than asking the user to pick one."""
 
     serializer_class = RoleAwareTokenObtainPairSerializer
+    throttle_scope = "auth_login"
 
 
 class RefreshView(TokenRefreshView):
@@ -45,7 +47,7 @@ class RefreshView(TokenRefreshView):
     urls.py) so we have a single place to customize refresh behavior later
     (e.g. rotation/blacklisting) without touching config/urls.py."""
 
-    pass
+    throttle_scope = "auth_refresh"
 
 
 class LogoutView(APIView):
@@ -90,6 +92,7 @@ class ChangePasswordView(APIView):
     """Self-service password change for the authenticated user."""
 
     permission_classes = [permissions.IsAuthenticated]
+    throttle_scope = "auth_change_password"
 
     @extend_schema(
         request=ChangePasswordSerializer,

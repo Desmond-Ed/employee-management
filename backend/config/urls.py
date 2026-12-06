@@ -1,16 +1,47 @@
+import redis
+from django.conf import settings
 from django.contrib import admin
 from django.db import DatabaseError, connection
 from django.http import JsonResponse
 from django.urls import include, path
 from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
+from redis.exceptions import RedisError
+
+
+def _check_redis():
+    if getattr(settings, "CELERY_TASK_ALWAYS_EAGER", True):
+        return "skipped"
+    client = None
+    try:
+        client = redis.Redis.from_url(
+            settings.CELERY_BROKER_URL,
+            socket_connect_timeout=1,
+            socket_timeout=1,
+        )
+        client.ping()
+        return "ok"
+    except (RedisError, OSError):
+        return "unavailable"
+    finally:
+        if client is not None:
+            client.close()
 
 
 def health_check(request):
     try:
         connection.ensure_connection()
+        db_status = "ok"
     except DatabaseError:
-        return JsonResponse({"status": "error", "database": "unavailable"}, status=503)
-    return JsonResponse({"status": "ok", "database": "ok"})
+        db_status = "unavailable"
+
+    redis_status = _check_redis()
+    healthy = db_status == "ok" and redis_status in ("ok", "skipped")
+    payload = {
+        "status": "ok" if healthy else "error",
+        "database": db_status,
+        "redis": redis_status,
+    }
+    return JsonResponse(payload, status=200 if healthy else 503)
 
 
 urlpatterns = [

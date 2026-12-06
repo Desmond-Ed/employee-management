@@ -77,6 +77,8 @@ npm run dev
 | `CELERY_RESULT_BACKEND` | *(same as broker)* | Celery result backend |
 | `CELERY_TASK_ALWAYS_EAGER` | `True` | `True` runs tasks synchronously in dev/test; set `False` with a worker |
 | `SECURE_SSL_REDIRECT` | `True` *(when `DEBUG=False`)* | Redirects HTTP → HTTPS (`/health/` is exempt) |
+| `LOG_FORMAT` | `text` *(dev)* / `json` *(prod)* | Console log format (`text` or structured `json` with `request_id`) |
+| `THROTTLE_RATE_AUTH_LOGIN` | `5/min` | Scoped DRF rate limit for `/api/v1/auth/login/` (also `THROTTLE_RATE_AUTH_REGISTER`, `THROTTLE_RATE_AUTH_REFRESH`, `THROTTLE_RATE_AUTH_CHANGE_PASSWORD`) |
 
 ### Frontend (`frontend/.env`)
 
