@@ -14,6 +14,7 @@ import LeavesPage from "./pages/LeavesPage";
 import PayrollPage from "./pages/PayrollPage";
 import PerformancePage from "./pages/PerformancePage";
 import NotificationsPage from "./pages/NotificationsPage";
+import ProfilePage from "./pages/ProfilePage";
 import UsersPage from "./pages/UsersPage";
 import AuditLogPage from "./pages/AuditLogPage";
 
@@ -104,6 +105,14 @@ export default function App() {
             element={
               <ProtectedRoute allowedRoles={["admin", "hr", "employee"]}>
                 <NotificationsPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/profile"
+            element={
+              <ProtectedRoute allowedRoles={["admin", "hr", "employee"]}>
+                <ProfilePage />
               </ProtectedRoute>
             }
           />

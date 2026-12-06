@@ -21,7 +21,7 @@ All application endpoints are versioned under `/api/v1/`.
 | `POST` | `/api/v1/auth/login/` | Public | Body: `{email, password}` → `{access, refresh}` (role embedded in JWT claims) |
 | `POST` | `/api/v1/auth/refresh/` | Public | Rotates refresh token and blacklists the old one |
 | `POST` | `/api/v1/auth/logout/` | Authenticated | Body: `{refresh}` → blacklists token (`204 No Content`) |
-| `GET` | `/api/v1/auth/me/` | Authenticated | Returns current user profile & linked employee info |
+| `GET`, `PATCH` | `/api/v1/auth/me/` | Authenticated | `GET` returns current user profile; `PATCH` updates own `first_name` / `last_name` only (`role` and account flags are immutable) |
 | `POST` | `/api/v1/auth/change-password/` | Authenticated | Body: `{current_password, new_password}` → updates password after validating `AUTH_PASSWORD_VALIDATORS` |
 | `GET`, `POST` | `/api/v1/auth/users/` | Admin | Filters: `?role=`, `?is_active=`, `?search=` (`email`, `username`, `first_name`, `last_name`) |
 | `GET`, `PATCH` | `/api/v1/auth/users/{id}/` | Admin | Blocks self-demotion or self-deactivation (`400`) |

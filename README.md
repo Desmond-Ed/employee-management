@@ -62,15 +62,17 @@ employee-management/
 │       └── audit/           # AuditLog, actor middleware, scoped model signals
 ├── frontend/
 │   └── src/
-│       ├── components/      # ProtectedRoute, DataState, OrgSummaryCards, ReportExportCard
+│       ├── components/      # ProtectedRoute, ErrorBoundary, ChangePasswordModal, DataState, OrgSummaryCards, ReportExportCard
 │       ├── context/         # AuthContext
 │       ├── dashboards/      # AdminDashboard, HRDashboard, EmployeeDashboard
 │       ├── hooks/           # useAuth, useDashboardSummary
 │       ├── layouts/         # DashboardLayout
-│       ├── pages/           # Login, Employees, Departments, Attendance, Leaves, Payroll, Performance, Notifications, Users
+│       ├── pages/           # Login, Employees, Departments, Attendance, Leaves, Payroll, Performance, Notifications, Profile, Users, AuditLog
 │       └── services/        # api.js (axios + JWT refresh), authService.js
-├── docs/                    # Architecture, data model, RBAC, API, development & ADRs
+├── docs/                    # Architecture, data model, RBAC, API, development, deployment & ADRs
+├── CHANGELOG.md
 ├── docker-compose.yml
+├── docker-compose.prod.yml
 └── .github/workflows/ci.yml
 ```
 
@@ -85,6 +87,12 @@ employee-management/
 | 6 | Payroll batches (`PayrollPeriod`), computed `net_salary`, PDF payslips | Done |
 | 7 | Performance reviews (`draft` → `submitted` → `acknowledged`) & summaries | Done |
 | 8 | Role dashboards, reports/CSV exports, AuditLog, Redis/Celery, OpenAPI | Done |
+| 9 | Admin Audit Log explorer page & production/CI security hardening | Done |
+| 10 | Self-service password change API/UI, `seed_ems_data` command, production Docker packaging | Done |
+| 11 | Vitest frontend test suite, CI test gate, and documentation sync | Done |
+| 12 | React `ErrorBoundary`, critical-path UI tests, and database query indexes | Done |
+| 13 | Scoped auth throttling, Redis `/health/` probe, `X-Request-ID` & structured JSON logging | Done |
+| 14 | Self-service profile update (`PATCH /auth/me/`), `/profile` page, README & `CHANGELOG.md` sync | Done |
 
 ## Verification
 

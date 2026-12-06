@@ -1,0 +1,55 @@
+# Changelog
+
+All notable changes to the Employee Management System are tracked here by delivery phase.
+
+## Phase 14 — Self-Service Profile & Release Docs Sync
+- Added `PATCH /api/v1/auth/me/` with `UserProfileUpdateSerializer` allowing authenticated users to update only `first_name` and `last_name` (ignoring/blocking `role`, `email`, and account flag mutations).
+- Added `/profile` (`ProfilePage`) with read-only account summary, editable name form synced live to `AuthContext`, and quick access to `ChangePasswordModal`.
+- Added `Profile` navigation link and display name rendering in `DashboardLayout`, plus Vitest coverage (`ProfilePage.test.jsx`).
+- Synced `README.md` Build Status (Phases 9–14), `docs/api.md`, and introduced `CHANGELOG.md`.
+
+## Phase 13 — Backend Security & Observability
+- Added env-configurable DRF `ScopedRateThrottle` limits on auth endpoints (`login`, `register`, `refresh`, `change-password`).
+- Enhanced `/health/` to probe Redis connectivity when `CELERY_TASK_ALWAYS_EAGER=False` (or report `"redis": "skipped"` in eager mode).
+- Added `RequestIDLoggingMiddleware` (`X-Request-ID` propagation), `RequestIDFilter`, and `JsonLogFormatter` (`LOG_FORMAT=json|text`).
+
+## Phase 12 — Resilience, Critical-Path UI Tests & Query Indexes
+- Added React `ErrorBoundary` wrapping the application shell (`App.jsx`) with unit tests.
+- Added critical-path Vitest coverage for `DashboardLayout` RBAC navigation and `AuditLogPage`.
+- Added composite database indexes across `Attendance`, `Leave`, `Notification`, `PayrollPeriod`, and `PerformanceReview` models.
+
+## Phase 11 — Frontend Test Suite & CI Gate
+- Added Vitest + React Testing Library test suite and wired `npm test` into `.github/workflows/ci.yml`.
+- Aligned CI/Docker runtimes and row-level locking tests.
+
+## Phase 10 — Production Readiness & Self-Service Password Change
+- Added `POST /api/v1/auth/change-password/` API and `ChangePasswordModal` UI.
+- Added idempotent `seed_ems_data` management command (guarded against running in production without `--force`).
+- Added production Dockerfiles (Gunicorn + WhiteNoise backend, Nginx SPA frontend) and `docker-compose.prod.yml`.
+
+## Phase 9 — Admin Audit Explorer & Workspace Completion
+- Added Admin-only `/audit` (`AuditLogPage`) with filtering and pagination.
+- Hardened production settings (`SECURE_HSTS_*`, `SECURE_SSL_REDIRECT`, secure cookies) and CI pipeline.
+
+## Phase 8 — Dashboards, Reports, AuditLog, Celery & OpenAPI
+- Built Admin, HR, and Employee dashboards with KPI summary endpoints and `?export=csv` exports.
+- Added scoped `AuditLog` tracking (`Employee`, `Department`, `Leave`, `Payroll`) with actor middleware.
+- Integrated Redis + Celery async notification tasks and `drf-spectacular` OpenAPI/Swagger UI (`/api/v1/docs/`).
+
+## Phase 7 — Performance Reviews
+- Implemented `PerformanceReview` workflow (`draft` → `submitted` → `acknowledged`), summary analytics, notifications, and RBAC tests.
+
+## Phase 6 — Payroll Batch Processing & PDF Payslips
+- Implemented `PayrollPeriod` (`draft` → `processing` → `processed` → `paid`), computed `net_salary`, and ReportLab in-memory PDF payslips.
+
+## Phase 5 — Leave Management & Atomic Balances
+- Implemented `Leave` workflow with atomic `select_for_update()` balance accounting on `LeaveBalance` and approval notifications.
+
+## Phase 4 — Attendance Tracking
+- Implemented self-service check-in/check-out, working hours & overtime calculation, and monthly ORM-aggregated reports.
+
+## Phase 3 — Employee & Department Management
+- Implemented `Department` and `Employee` CRUD with search, filtering, pagination, and object-level isolation.
+
+## Phases 1–2 — Core Platform, Auth & RBAC
+- Bootstrapped Django + DRF + PostgreSQL, React (Vite), Docker Compose, GitHub Actions CI, custom `User` model, SimpleJWT with token rotation/blacklisting, and role-based permissions (`Admin`, `HR`, `Employee`).
