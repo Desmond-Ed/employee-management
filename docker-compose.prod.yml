@@ -29,7 +29,7 @@ services:
     restart: unless-stopped
     command: >
       sh -c "python manage.py migrate --noinput &&
-             gunicorn config.wsgi:application --bind 0.0.0.0:8000 --workers 3"
+             gunicorn config.wsgi:application --bind 0.0.0.0:8000 --workers 3 --timeout 60 --access-logfile - --error-logfile -"
     ports:
       - "8000:8000"
     environment:
@@ -38,9 +38,17 @@ services:
       ALLOWED_HOSTS: ${ALLOWED_HOSTS:-localhost,127.0.0.1}
       DATABASE_URL: postgres://${POSTGRES_USER:-ems_user}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-ems_db}
       CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:8080}
+      CSRF_TRUSTED_ORIGINS: ${CSRF_TRUSTED_ORIGINS:-}
       CELERY_BROKER_URL: redis://redis:6379/0
+      REDIS_CACHE_URL: ${REDIS_CACHE_URL:-redis://redis:6379/0}
       CELERY_TASK_ALWAYS_EAGER: "False"
       SECURE_SSL_REDIRECT: ${SECURE_SSL_REDIRECT:-True}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health/', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
     depends_on:
       db:
         condition: service_healthy
@@ -74,7 +82,8 @@ services:
     ports:
       - "8080:80"
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy
 
 volumes:
   postgres_data_prod:
