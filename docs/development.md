@@ -103,6 +103,7 @@ pytest
 ```bash
 cd frontend
 npx oxlint
+npm test
 npm run build
 ```
 

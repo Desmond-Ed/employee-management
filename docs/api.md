@@ -65,6 +65,7 @@ All application endpoints are versioned under `/api/v1/`.
 | `PATCH` | `/api/v1/leaves/{id}/approve/` | Admin, HR | Atomic lock + balance check + decrement (`pending` → `approved`); notifies employee |
 | `PATCH` | `/api/v1/leaves/{id}/reject/` | Admin, HR | Rejects `pending` leave (`pending` → `rejected`); notifies employee |
 | `GET` | `/api/v1/leaves/balance/` | Authenticated | Employee: own balances. Admin/HR: `?employee=<id>&year=<yyyy>` |
+| `POST` | `/api/v1/leaves/allocate-balance/` | Admin, HR | Creates or updates annual `LeaveBalance` (`employee`, `leave_type`, `year`, `allocated_days >= used_days`) |
 | `PUT`, `PATCH`, `DELETE` | `/api/v1/leaves/{id}/` | Admin | Manual override |
 
 ---

@@ -93,5 +93,5 @@ employee-management/
 cd backend && ruff check . && pytest
 
 # Frontend
-cd frontend && npx oxlint && npm run build
+cd frontend && npx oxlint && npm test && npm run build
 ```
