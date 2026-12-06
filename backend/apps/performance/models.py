@@ -57,6 +57,9 @@ class PerformanceReview(models.Model):
             )
         ]
         ordering = ["-review_date", "-created_at"]
+        indexes = [
+            models.Index(fields=["status"], name="perf_review_status_idx"),
+        ]
 
     def __str__(self):
         return f"{self.employee.employee_code} — {self.review_period} ({self.rating}/5)"

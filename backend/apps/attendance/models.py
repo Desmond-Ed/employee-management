@@ -41,6 +41,9 @@ class Attendance(models.Model):
         # (employee, date) simply can't exist.
         unique_together = ("employee", "date")
         ordering = ["-date"]
+        indexes = [
+            models.Index(fields=["date", "status"], name="att_date_status_idx"),
+        ]
 
     def __str__(self):
         return f"{self.employee.employee_code} — {self.date}"

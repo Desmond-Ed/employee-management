@@ -46,6 +46,9 @@ class Leave(models.Model):
 
     class Meta:
         ordering = ["-applied_on"]
+        indexes = [
+            models.Index(fields=["status", "start_date"], name="leave_status_start_idx"),
+        ]
 
     def __str__(self):
         return f"{self.employee.employee_code} — {self.leave_type} ({self.start_date} to {self.end_date})"
