@@ -26,9 +26,18 @@ export async function fetchMe() {
   return data;
 }
 
-export function logout() {
-  localStorage.removeItem("access_token");
-  localStorage.removeItem("refresh_token");
+export async function logout() {
+  const refresh = localStorage.getItem("refresh_token");
+  try {
+    if (refresh) {
+      await api.post("/auth/logout/", { refresh });
+    }
+  } catch {
+    // Best-effort server-side token blacklisting; always clear local session.
+  } finally {
+    localStorage.removeItem("access_token");
+    localStorage.removeItem("refresh_token");
+  }
 }
 
 export function getStoredRole() {

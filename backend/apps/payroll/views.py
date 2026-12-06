@@ -1,3 +1,5 @@
+import re
+
 from django.db import transaction
 from django.http import HttpResponse
 from django.utils import timezone
@@ -8,13 +10,13 @@ from rest_framework.response import Response
 
 from apps.accounts.models import User
 from apps.employees.models import Employee
-from apps.notifications.models import Notification
 
 from .filters import PayrollFilter
 from .models import Payroll, PayrollPeriod
 from .payslip import render_payslip_pdf
 from .permissions import PayrollPeriodPermission, PayrollPermission
 from .serializers import PayrollPeriodCreateSerializer, PayrollPeriodSerializer, PayrollSerializer
+from .tasks import notify_period_processed_task
 
 
 class PayrollPeriodViewSet(viewsets.ModelViewSet):
@@ -35,23 +37,31 @@ class PayrollPeriodViewSet(viewsets.ModelViewSet):
 
     def update(self, request, *args, **kwargs):
         # Period metadata (dates) is only editable while still a draft —
-        # once generate() has created rows against it, changing the date
-        # range out from under those rows would be silently misleading.
-        period = self.get_object()
-        if period.status != PayrollPeriod.Status.DRAFT:
-            return Response(
-                {"detail": "Only draft periods can be edited."}, status=400
-            )
-        return super().update(request, *args, **kwargs)
+        # locked with select_for_update() so it can't race with generate().
+        period_pk = self.get_object().pk
+        with transaction.atomic():
+            period = PayrollPeriod.objects.select_for_update().get(pk=period_pk)
+            if period.status != PayrollPeriod.Status.DRAFT:
+                return Response(
+                    {"detail": "Only draft periods can be edited."}, status=400
+                )
+            partial = kwargs.pop("partial", False)
+            serializer = self.get_serializer(period, data=request.data, partial=partial)
+            serializer.is_valid(raise_exception=True)
+            self.perform_update(serializer)
+            return Response(serializer.data)
 
     def destroy(self, request, *args, **kwargs):
-        period = self.get_object()
-        if period.status != PayrollPeriod.Status.DRAFT:
-            return Response(
-                {"detail": "Only draft periods (with no generated payroll) can be deleted."},
-                status=400,
-            )
-        return super().destroy(request, *args, **kwargs)
+        period_pk = self.get_object().pk
+        with transaction.atomic():
+            period = PayrollPeriod.objects.select_for_update().get(pk=period_pk)
+            if period.status != PayrollPeriod.Status.DRAFT:
+                return Response(
+                    {"detail": "Only draft periods (with no generated payroll) can be deleted."},
+                    status=400,
+                )
+            period.delete()
+        return Response(status=204)
 
     # ------------------------------------------------------------------
     # Workflow transitions: draft -> processing -> processed -> paid
@@ -82,7 +92,12 @@ class PayrollPeriodViewSet(viewsets.ModelViewSet):
                     status=400,
                 )
 
-            active_employees = Employee.objects.filter(status=Employee.Status.ACTIVE)
+            active_employees = list(Employee.objects.filter(status=Employee.Status.ACTIVE))
+            if not active_employees and not period.payroll_records.exists():
+                return Response(
+                    {"detail": "No active employees exist to generate payroll for."},
+                    status=400,
+                )
             created = 0
             for employee in active_employees:
                 _, was_created = Payroll.objects.get_or_create(
@@ -138,7 +153,7 @@ class PayrollPeriodViewSet(viewsets.ModelViewSet):
             period.processed_at = timezone.now()
             period.save(update_fields=["status", "processed_by", "processed_at"])
 
-        _notify_period_processed(period)
+        notify_period_processed_task.delay(period.pk)
         return Response(PayrollPeriodSerializer(period).data)
 
     @action(detail=True, methods=["post"], url_path="mark-paid")
@@ -166,13 +181,49 @@ class PayrollViewSet(viewsets.ModelViewSet):
     ordering_fields = ["generated_on", "period__year", "period__month"]
 
     def get_queryset(self):
+        if getattr(self, "swagger_fake_view", False):
+            return Payroll.objects.none()
         user = self.request.user
         qs = Payroll.objects.select_related(
             "employee", "employee__department", "period"
         )
         if user.role in (User.Role.ADMIN, User.Role.HR):
             return qs
-        return qs.filter(employee__user_account=user)
+        return qs.filter(
+            employee__user_account=user,
+            period__status__in=(PayrollPeriod.Status.PROCESSED, PayrollPeriod.Status.PAID),
+        )
+
+    def create(self, request, *args, **kwargs):
+        with transaction.atomic():
+            period_id = request.data.get("period")
+            if period_id is not None:
+                PayrollPeriod.objects.select_for_update().filter(pk=period_id).first()
+            return super().create(request, *args, **kwargs)
+
+    def update(self, request, *args, **kwargs):
+        payroll_pk = self.get_object().pk
+        with transaction.atomic():
+            payroll = Payroll.objects.select_related("period").select_for_update().get(pk=payroll_pk)
+            PayrollPeriod.objects.select_for_update().get(pk=payroll.period_id)
+            partial = kwargs.pop("partial", False)
+            serializer = self.get_serializer(payroll, data=request.data, partial=partial)
+            serializer.is_valid(raise_exception=True)
+            self.perform_update(serializer)
+            return Response(serializer.data)
+
+    def destroy(self, request, *args, **kwargs):
+        payroll_pk = self.get_object().pk
+        with transaction.atomic():
+            payroll = Payroll.objects.select_related("period").select_for_update().get(pk=payroll_pk)
+            period = PayrollPeriod.objects.select_for_update().get(pk=payroll.period_id)
+            if period.status in (PayrollPeriod.Status.PROCESSED, PayrollPeriod.Status.PAID):
+                return Response(
+                    {"detail": f"Cannot delete payroll rows for a period that is already {period.status}."},
+                    status=400,
+                )
+            payroll.delete()
+        return Response(status=204)
 
     # ------------------------------------------------------------------
     # Employee self-service
@@ -193,29 +244,11 @@ class PayrollViewSet(viewsets.ModelViewSet):
         # has_object_permission (same pattern as retrieve).
         payroll = self.get_object()
         pdf_bytes = render_payslip_pdf(payroll)
+        safe_code = re.sub(r"[^A-Za-z0-9._-]", "_", payroll.employee.employee_code)
         filename = (
-            f"payslip-{payroll.employee.employee_code}-"
+            f"payslip-{safe_code}-"
             f"{payroll.period.year}-{payroll.period.month:02d}.pdf"
         )
         response = HttpResponse(pdf_bytes, content_type="application/pdf")
         response["Content-Disposition"] = f'inline; filename="{filename}"'
         return response
-
-
-def _notify_period_processed(period):
-    # Event-driven per the design doc's notifications section:
-    # "Payroll period processed -> notify affected employees".
-    recipients = User.objects.filter(
-        employee__payroll_records__period=period, employee__isnull=False
-    ).distinct()
-    period_label = f"{period.year}-{period.month:02d}"
-    Notification.objects.bulk_create(
-        [
-            Notification(
-                user=user,
-                message=f"Your payroll for {period_label} has been processed.",
-                notification_type=Notification.NotificationType.PAYROLL_PROCESSED,
-            )
-            for user in recipients
-        ]
-    )

@@ -1,6 +1,7 @@
 from django.db import transaction
 from django.utils import timezone
 from django_filters.rest_framework import DjangoFilterBackend
+from drf_spectacular.utils import extend_schema
 from rest_framework import filters, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
@@ -11,7 +12,12 @@ from apps.notifications.models import Notification
 from .filters import LeaveFilter
 from .models import Leave, LeaveBalance
 from .permissions import LeavePermission
-from .serializers import LeaveApplySerializer, LeaveBalanceSerializer, LeaveSerializer
+from .serializers import (
+    LeaveApplySerializer,
+    LeaveBalanceAllocateSerializer,
+    LeaveBalanceSerializer,
+    LeaveSerializer,
+)
 
 
 class LeaveViewSet(viewsets.ModelViewSet):
@@ -23,9 +29,13 @@ class LeaveViewSet(viewsets.ModelViewSet):
     def get_serializer_class(self):
         if self.action == "create":
             return LeaveApplySerializer
+        if self.action == "allocate_balance":
+            return LeaveBalanceAllocateSerializer
         return LeaveSerializer
 
     def get_queryset(self):
+        if getattr(self, "swagger_fake_view", False):
+            return Leave.objects.none()
         user = self.request.user
         qs = Leave.objects.select_related("employee", "employee__department", "approved_by")
         if user.role in (User.Role.ADMIN, User.Role.HR):
@@ -48,6 +58,31 @@ class LeaveViewSet(viewsets.ModelViewSet):
         response.data = LeaveSerializer(leave).data
         return response
 
+    def update(self, request, *args, **kwargs):
+        leave_pk = self.get_object().pk
+        with transaction.atomic():
+            leave = Leave.objects.select_for_update().get(pk=leave_pk)
+            if leave.status == Leave.Status.APPROVED:
+                return Response(
+                    {"detail": "Approved leave requests cannot be edited directly."}, status=400
+                )
+            partial = kwargs.pop("partial", False)
+            serializer = self.get_serializer(leave, data=request.data, partial=partial)
+            serializer.is_valid(raise_exception=True)
+            self.perform_update(serializer)
+            return Response(serializer.data)
+
+    def destroy(self, request, *args, **kwargs):
+        leave_pk = self.get_object().pk
+        with transaction.atomic():
+            leave = Leave.objects.select_for_update().get(pk=leave_pk)
+            if leave.status == Leave.Status.APPROVED:
+                return Response(
+                    {"detail": "Approved leave requests cannot be deleted directly."}, status=400
+                )
+            leave.delete()
+        return Response(status=204)
+
     # ------------------------------------------------------------------
     # Employee self-service
     # ------------------------------------------------------------------
@@ -63,13 +98,17 @@ class LeaveViewSet(viewsets.ModelViewSet):
 
     @action(detail=True, methods=["patch"])
     def cancel(self, request, pk=None):
-        leave = self.get_object()  # has_object_permission already checked ownership
-        if leave.status != Leave.Status.PENDING:
-            return Response(
-                {"detail": "Only pending leave requests can be cancelled."}, status=400
-            )
-        leave.status = Leave.Status.CANCELLED
-        leave.save(update_fields=["status"])
+        leave_pk = self.get_object().pk  # has_object_permission already checked ownership
+        with transaction.atomic():
+            leave = Leave.objects.select_for_update(of=("self",)).select_related(
+                "employee", "employee__department", "approved_by"
+            ).get(pk=leave_pk)
+            if leave.status != Leave.Status.PENDING:
+                return Response(
+                    {"detail": "Only pending leave requests can be cancelled."}, status=400
+                )
+            leave.status = Leave.Status.CANCELLED
+            leave.save(update_fields=["status"])
         return Response(LeaveSerializer(leave).data)
 
     # ------------------------------------------------------------------
@@ -102,18 +141,22 @@ class LeaveViewSet(viewsets.ModelViewSet):
             # Flagging it here since it changes what "approve" does for one
             # of the four leave types.
             if leave.leave_type != Leave.LeaveType.UNPAID:
-                balance, _ = LeaveBalance.objects.select_for_update().get_or_create(
-                    employee=leave.employee,
-                    leave_type=leave.leave_type,
-                    year=leave.start_date.year,
-                    defaults={"allocated_days": 0, "used_days": 0},
+                balance = (
+                    LeaveBalance.objects.select_for_update()
+                    .filter(
+                        employee=leave.employee,
+                        leave_type=leave.leave_type,
+                        year=leave.start_date.year,
+                    )
+                    .first()
                 )
-                if balance.remaining_days < leave.days_requested:
+                remaining = balance.remaining_days if balance is not None else 0
+                if balance is None or remaining < leave.days_requested:
                     return Response(
                         {
                             "detail": (
                                 f"Insufficient {leave.get_leave_type_display()} leave balance: "
-                                f"{balance.remaining_days} day(s) remaining, "
+                                f"{remaining} day(s) remaining, "
                                 f"{leave.days_requested} requested."
                             )
                         },
@@ -169,17 +212,58 @@ class LeaveViewSet(viewsets.ModelViewSet):
             # unvalidated, it hits the ORM's FK lookup and raises a raw
             # ValueError (500) for anything non-numeric, e.g. ?employee=abc.
             # Caught live during the Phase 5 QA pass.
-            if not str(employee_id).isdigit():
+            try:
+                employee_id = int(employee_id)
+            except (TypeError, ValueError):
                 return Response({"detail": "employee must be a valid integer id."}, status=400)
 
-        qs = LeaveBalance.objects.filter(employee_id=employee_id)
+        qs = LeaveBalance.objects.select_related("employee").filter(employee_id=employee_id)
         year = request.query_params.get("year")
         if year:
-            if not str(year).isdigit():
+            try:
+                year_int = int(year)
+            except (TypeError, ValueError):
                 return Response({"detail": "year must be a valid integer."}, status=400)
-            qs = qs.filter(year=year)
+            qs = qs.filter(year=year_int)
 
         return Response(LeaveBalanceSerializer(qs, many=True).data)
+
+    @extend_schema(
+        request=LeaveBalanceAllocateSerializer,
+        responses=LeaveBalanceSerializer,
+    )
+    @action(detail=False, methods=["post"], url_path="allocate-balance")
+    def allocate_balance(self, request):
+        serializer = LeaveBalanceAllocateSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        employee = serializer.validated_data["employee"]
+        leave_type = serializer.validated_data["leave_type"]
+        year = serializer.validated_data["year"]
+        allocated_days = serializer.validated_data["allocated_days"]
+
+        with transaction.atomic():
+            balance = (
+                LeaveBalance.objects.select_for_update()
+                .filter(employee=employee, leave_type=leave_type, year=year)
+                .first()
+            )
+            if balance is not None:
+                if balance.used_days > allocated_days:
+                    return Response(
+                        {"detail": "allocated_days cannot be less than already used_days."},
+                        status=400,
+                    )
+                balance.allocated_days = allocated_days
+                balance.save(update_fields=["allocated_days"])
+            else:
+                balance = LeaveBalance.objects.create(
+                    employee=employee,
+                    leave_type=leave_type,
+                    year=year,
+                    allocated_days=allocated_days,
+                )
+
+        return Response(LeaveBalanceSerializer(balance).data)
 
 
 def _notify_employee_of_decision(leave, approved):

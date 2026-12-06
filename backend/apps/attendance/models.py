@@ -63,4 +63,7 @@ class Attendance(models.Model):
             hours = Decimal((dt_out - dt_in).total_seconds()) / Decimal(3600)
             self.working_hours = hours.quantize(Decimal("0.01"))
             self.overtime = max(Decimal("0.00"), self.working_hours - self.STANDARD_WORKDAY_HOURS)
+        else:
+            self.working_hours = Decimal("0.00")
+            self.overtime = Decimal("0.00")
         super().save(*args, **kwargs)

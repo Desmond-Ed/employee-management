@@ -15,25 +15,65 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
-// On a 401, try exactly one silent refresh before giving up and logging out.
-// Queuing/de-duping concurrent refreshes is left for later — fine for
-// Phase 1's traffic, worth revisiting once the app has real concurrent
-// request volume.
+// On a 401, attempt a single silent token refresh and queue any concurrent
+// 401 requests behind it so they replay with the fresh access token.
+// Auth endpoints (/auth/login/, /auth/refresh/) bypass this interceptor so
+// login errors surface cleanly to the UI instead of reloading the page.
 let isRefreshing = false;
+let failedQueue = [];
+
+const processQueue = (error, token = null) => {
+  failedQueue.forEach((prom) => {
+    if (error) {
+      prom.reject(error);
+    } else {
+      prom.resolve(token);
+    }
+  });
+  failedQueue = [];
+};
+
+const clearAuthAndRedirect = () => {
+  localStorage.removeItem("access_token");
+  localStorage.removeItem("refresh_token");
+  if (window.location.pathname !== "/login") {
+    window.location.href = "/login";
+  }
+};
 
 api.interceptors.response.use(
   (response) => response,
   async (error) => {
     const originalRequest = error.config;
+    const url = originalRequest?.url || "";
+    const isAuthEndpoint =
+      url.includes("/auth/login/") ||
+      url.includes("/auth/refresh/") ||
+      url.includes("/auth/logout/");
 
-    if (error.response?.status === 401 && !originalRequest._retry && !isRefreshing) {
+    if (
+      error.response?.status === 401 &&
+      originalRequest &&
+      !originalRequest._retry &&
+      !isAuthEndpoint
+    ) {
+      if (isRefreshing) {
+        return new Promise((resolve, reject) => {
+          failedQueue.push({ resolve, reject });
+        }).then((token) => {
+          originalRequest.headers.Authorization = `Bearer ${token}`;
+          return api(originalRequest);
+        });
+      }
+
       originalRequest._retry = true;
       isRefreshing = true;
       const refreshToken = localStorage.getItem("refresh_token");
 
       if (!refreshToken) {
         isRefreshing = false;
-        window.location.href = "/login";
+        processQueue(error, null);
+        clearAuthAndRedirect();
         return Promise.reject(error);
       }
 
@@ -42,14 +82,17 @@ api.interceptors.response.use(
           refresh: refreshToken,
         });
         localStorage.setItem("access_token", data.access);
+        if (data.refresh) {
+          localStorage.setItem("refresh_token", data.refresh);
+        }
         isRefreshing = false;
+        processQueue(null, data.access);
         originalRequest.headers.Authorization = `Bearer ${data.access}`;
         return api(originalRequest);
       } catch (refreshError) {
         isRefreshing = false;
-        localStorage.removeItem("access_token");
-        localStorage.removeItem("refresh_token");
-        window.location.href = "/login";
+        processQueue(refreshError, null);
+        clearAuthAndRedirect();
         return Promise.reject(refreshError);
       }
     }

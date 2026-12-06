@@ -1,4 +1,5 @@
 from datetime import date, time, timedelta
+from decimal import Decimal
 
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
@@ -280,3 +281,80 @@ class AttendanceAPITests(APITestCase):
         self.auth(self.admin)
         resp = self.client.get("/api/v1/attendance/report/monthly/?employee=abc")
         self.assertEqual(resp.status_code, 400)
+
+    def test_out_of_range_year_and_unicode_digit_get_clean_400_not_500(self):
+        self.auth(self.admin)
+        self.assertEqual(
+            self.client.get("/api/v1/attendance/report/monthly/?month=1&year=0").status_code, 400
+        )
+        self.assertEqual(
+            self.client.get("/api/v1/attendance/report/monthly/?month=1&year=10000").status_code, 400
+        )
+        self.assertEqual(
+            self.client.get("/api/v1/attendance/report/monthly/?month=\u00b2&year=2026").status_code, 400
+        )
+
+    def test_manual_create_with_checkout_before_checkin_gets_400_not_500(self):
+        self.auth(self.admin)
+        resp = self.client.post(
+            "/api/v1/attendance/",
+            {
+                "employee": self.employee.id,
+                "date": "2026-08-20",
+                "check_in": "17:00:00",
+                "check_out": "09:00:00",
+            },
+            format="json",
+        )
+        self.assertEqual(resp.status_code, 400)
+
+    def test_clearing_checkout_resets_working_hours_and_overtime(self):
+        record = Attendance.objects.create(
+            employee=self.employee,
+            date=date(2026, 8, 21),
+            check_in=time(9, 0),
+            check_out=time(19, 0),
+        )
+        self.assertGreater(record.working_hours, Decimal("0.00"))
+        record.check_out = None
+        record.save()
+        self.assertEqual(record.working_hours, Decimal("0.00"))
+        self.assertEqual(record.overtime, Decimal("0.00"))
+
+    def test_check_in_rejects_bad_location_and_handles_invalid_xff_header(self):
+        self.auth(self.employee_user)
+        bad_loc = self.client.post(
+            "/api/v1/attendance/check-in/",
+            {"location": "x" * 300},
+            format="json",
+        )
+        self.assertEqual(bad_loc.status_code, 400)
+
+        ok = self.client.post(
+            "/api/v1/attendance/check-in/",
+            {"location": "HQ"},
+            format="json",
+            HTTP_X_FORWARDED_FOR="not-an-ip",
+        )
+        self.assertEqual(ok.status_code, 201)
+
+    def test_check_in_does_not_overwrite_leave_or_absent_record(self):
+        from django.utils import timezone
+
+        Attendance.objects.create(
+            employee=self.employee,
+            date=timezone.localdate(),
+            status=Attendance.Status.LEAVE,
+        )
+        self.auth(self.employee_user)
+        resp = self.client.post("/api/v1/attendance/check-in/", {}, format="json")
+        self.assertEqual(resp.status_code, 400)
+
+    def test_hr_and_employee_cannot_manually_delete_attendance(self):
+        record = Attendance.objects.create(
+            employee=self.employee, date=date(2026, 8, 22), check_in=time(9, 0)
+        )
+        self.auth(self.hr)
+        self.assertEqual(self.client.delete(f"/api/v1/attendance/{record.id}/").status_code, 403)
+        self.auth(self.employee_user)
+        self.assertEqual(self.client.delete(f"/api/v1/attendance/{record.id}/").status_code, 403)

@@ -6,6 +6,15 @@ import UnauthorizedPage from "./pages/UnauthorizedPage";
 import AdminDashboard from "./dashboards/AdminDashboard";
 import HRDashboard from "./dashboards/HRDashboard";
 import EmployeeDashboard from "./dashboards/EmployeeDashboard";
+import EmployeesPage from "./pages/EmployeesPage";
+import DepartmentsPage from "./pages/DepartmentsPage";
+import AttendancePage from "./pages/AttendancePage";
+import LeavesPage from "./pages/LeavesPage";
+import PayrollPage from "./pages/PayrollPage";
+import PerformancePage from "./pages/PerformancePage";
+import NotificationsPage from "./pages/NotificationsPage";
+import UsersPage from "./pages/UsersPage";
+import AuditLogPage from "./pages/AuditLogPage";
 
 export default function App() {
   return (
@@ -36,6 +45,79 @@ export default function App() {
             element={
               <ProtectedRoute allowedRoles={["employee"]}>
                 <EmployeeDashboard />
+              </ProtectedRoute>
+            }
+          />
+
+          <Route
+            path="/employees"
+            element={
+              <ProtectedRoute allowedRoles={["admin", "hr", "employee"]}>
+                <EmployeesPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/departments"
+            element={
+              <ProtectedRoute allowedRoles={["admin", "hr"]}>
+                <DepartmentsPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/attendance"
+            element={
+              <ProtectedRoute allowedRoles={["admin", "hr", "employee"]}>
+                <AttendancePage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/leaves"
+            element={
+              <ProtectedRoute allowedRoles={["admin", "hr", "employee"]}>
+                <LeavesPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/payroll"
+            element={
+              <ProtectedRoute allowedRoles={["admin", "hr", "employee"]}>
+                <PayrollPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/performance"
+            element={
+              <ProtectedRoute allowedRoles={["admin", "hr", "employee"]}>
+                <PerformancePage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/notifications"
+            element={
+              <ProtectedRoute allowedRoles={["admin", "hr", "employee"]}>
+                <NotificationsPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/users"
+            element={
+              <ProtectedRoute allowedRoles={["admin"]}>
+                <UsersPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/audit"
+            element={
+              <ProtectedRoute allowedRoles={["admin"]}>
+                <AuditLogPage />
               </ProtectedRoute>
             }
           />

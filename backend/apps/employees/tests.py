@@ -182,3 +182,46 @@ class EmployeeDepartmentRBACTests(APITestCase):
     def test_unauthenticated_request_rejected(self):
         resp = self.client.get("/api/v1/employees/")
         self.assertEqual(resp.status_code, 401)
+
+    # --- Additional RBAC 403 & Validation ---
+
+    def test_employee_cannot_update_employee_record(self):
+        self.auth(self.employee_user)
+        resp = self.client.patch(
+            f"/api/v1/employees/{self.employee.id}/", {"designation": "CEO"}, format="json"
+        )
+        self.assertEqual(resp.status_code, 403)
+
+    def test_hr_cannot_update_department(self):
+        self.auth(self.hr)
+        resp = self.client.patch(
+            f"/api/v1/departments/{self.department.id}/", {"name": "Renamed"}, format="json"
+        )
+        self.assertEqual(resp.status_code, 403)
+
+    def test_employee_cannot_mutate_department(self):
+        self.auth(self.employee_user)
+        self.assertEqual(
+            self.client.post("/api/v1/departments/", {"name": "New", "budget": 0}, format="json").status_code,
+            403,
+        )
+        self.assertEqual(
+            self.client.patch(
+                f"/api/v1/departments/{self.department.id}/", {"name": "X"}, format="json"
+            ).status_code,
+            403,
+        )
+        self.assertEqual(
+            self.client.delete(f"/api/v1/departments/{self.department.id}/").status_code, 403
+        )
+
+    def test_negative_salary_and_budget_rejected(self):
+        self.auth(self.admin)
+        bad_dept = self.client.post(
+            "/api/v1/departments/", {"name": "NegDept", "budget": "-10.00"}, format="json"
+        )
+        self.assertEqual(bad_dept.status_code, 400)
+        bad_emp = self.client.patch(
+            f"/api/v1/employees/{self.employee.id}/", {"salary": "-500.00"}, format="json"
+        )
+        self.assertEqual(bad_emp.status_code, 400)

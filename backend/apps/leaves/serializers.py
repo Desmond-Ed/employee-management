@@ -1,5 +1,9 @@
+from decimal import Decimal
+
 from django.core.exceptions import ValidationError as DjangoValidationError
 from rest_framework import serializers
+
+from apps.employees.models import Employee
 
 from .models import Leave, LeaveBalance
 
@@ -80,6 +84,39 @@ class LeaveSerializer(serializers.ModelSerializer):
             "decided_on",
         )
 
+    def validate(self, attrs):
+        start_date = attrs.get("start_date", getattr(self.instance, "start_date", None))
+        end_date = attrs.get("end_date", getattr(self.instance, "end_date", None))
+        if start_date and end_date and end_date < start_date:
+            raise serializers.ValidationError({"end_date": "End date must be on or after start date."})
+
+        if self.instance is not None and self.instance.status in (
+            Leave.Status.PENDING,
+            Leave.Status.APPROVED,
+        ):
+            overlapping = (
+                Leave.objects.filter(
+                    employee_id=self.instance.employee_id,
+                    status__in=[Leave.Status.PENDING, Leave.Status.APPROVED],
+                    start_date__lte=end_date,
+                    end_date__gte=start_date,
+                )
+                .exclude(pk=self.instance.pk)
+                .exists()
+            )
+            if overlapping:
+                raise serializers.ValidationError(
+                    "This employee already has a pending or approved leave request "
+                    "that overlaps these dates."
+                )
+        return attrs
+
+    def update(self, instance, validated_data):
+        try:
+            return super().update(instance, validated_data)
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError(getattr(exc, "message_dict", exc.messages)) from exc
+
 
 class LeaveBalanceSerializer(serializers.ModelSerializer):
     employee_code = serializers.CharField(source="employee.employee_code", read_only=True)
@@ -99,3 +136,19 @@ class LeaveBalanceSerializer(serializers.ModelSerializer):
             "used_days",
             "remaining_days",
         )
+
+
+class LeaveBalanceAllocateSerializer(serializers.Serializer):
+    employee = serializers.PrimaryKeyRelatedField(queryset=Employee.objects.all())
+    leave_type = serializers.ChoiceField(choices=Leave.LeaveType.choices)
+    year = serializers.IntegerField(min_value=1900, max_value=9999)
+    allocated_days = serializers.DecimalField(
+        max_digits=5,
+        decimal_places=1,
+        min_value=Decimal("0.0"),
+    )
+
+    def validate_leave_type(self, value):
+        if value == Leave.LeaveType.UNPAID:
+            raise serializers.ValidationError("Unpaid leave does not use a leave balance.")
+        return value

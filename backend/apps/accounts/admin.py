@@ -11,5 +11,8 @@ class UserAdmin(DjangoUserAdmin):
     search_fields = ("email", "username")
     ordering = ("email",)
     fieldsets = DjangoUserAdmin.fieldsets + (
-        ("Role", {"fields": ("role",)}),
+        ("Role & Employee", {"fields": ("role", "employee")}),
+    )
+    add_fieldsets = DjangoUserAdmin.add_fieldsets + (
+        ("Role & Employee", {"fields": ("email", "role", "employee")}),
     )

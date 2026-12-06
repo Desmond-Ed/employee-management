@@ -1,3 +1,6 @@
+from decimal import Decimal
+
+from django.core.validators import MinValueValidator
 from django.db import models
 
 
@@ -10,7 +13,9 @@ class Department(models.Model):
         on_delete=models.SET_NULL,
         related_name="managed_department",
     )
-    budget = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    budget = models.DecimalField(
+        max_digits=12, decimal_places=2, default=0, validators=[MinValueValidator(Decimal("0.00"))]
+    )
 
     class Meta:
         ordering = ["name"]
@@ -37,7 +42,9 @@ class Employee(models.Model):
     )
     designation = models.CharField(max_length=100, blank=True)
     date_of_joining = models.DateField()
-    salary = models.DecimalField(max_digits=12, decimal_places=2)
+    salary = models.DecimalField(
+        max_digits=12, decimal_places=2, validators=[MinValueValidator(Decimal("0.00"))]
+    )
     status = models.CharField(max_length=10, choices=Status.choices, default=Status.ACTIVE)
 
     class Meta:

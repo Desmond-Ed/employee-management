@@ -15,6 +15,9 @@ class Notification(models.Model):
         # _notify_period_processed(), fired on the processing -> processed
         # transition per the design doc's notifications table.
         PAYROLL_PROCESSED = "payroll_processed", "Payroll processed"
+        # Added in Phase 7 (performance) — fired when a review is submitted
+        # to the employee for acknowledgement.
+        PERFORMANCE_REVIEW = "performance_review", "Performance review"
 
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="notifications"

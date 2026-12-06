@@ -1,6 +1,7 @@
 from decimal import Decimal
 
 from django.conf import settings
+from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 
 
@@ -34,8 +35,8 @@ class PayrollPeriod(models.Model):
         PROCESSED = "processed", "Processed"
         PAID = "paid", "Paid"
 
-    month = models.PositiveSmallIntegerField()
-    year = models.PositiveSmallIntegerField()
+    month = models.PositiveSmallIntegerField(validators=[MinValueValidator(1), MaxValueValidator(12)])
+    year = models.PositiveSmallIntegerField(validators=[MinValueValidator(1900), MaxValueValidator(9999)])
     start_date = models.DateField()
     end_date = models.DateField()
     status = models.CharField(max_length=12, choices=Status.choices, default=Status.DRAFT)
@@ -74,16 +75,36 @@ class Payroll(models.Model):
         PayrollPeriod, on_delete=models.CASCADE, related_name="payroll_records"
     )
 
-    basic_salary = models.DecimalField(max_digits=12, decimal_places=2, default=Decimal("0.00"))
-    housing_allowance = models.DecimalField(max_digits=12, decimal_places=2, default=Decimal("0.00"))
-    transport_allowance = models.DecimalField(max_digits=12, decimal_places=2, default=Decimal("0.00"))
-    medical_allowance = models.DecimalField(max_digits=12, decimal_places=2, default=Decimal("0.00"))
-    bonus = models.DecimalField(max_digits=12, decimal_places=2, default=Decimal("0.00"))
-    overtime_pay = models.DecimalField(max_digits=12, decimal_places=2, default=Decimal("0.00"))
+    _non_negative = [MinValueValidator(Decimal("0.00"))]
 
-    tax = models.DecimalField(max_digits=12, decimal_places=2, default=Decimal("0.00"))
-    pension = models.DecimalField(max_digits=12, decimal_places=2, default=Decimal("0.00"))
-    other_deductions = models.DecimalField(max_digits=12, decimal_places=2, default=Decimal("0.00"))
+    basic_salary = models.DecimalField(
+        max_digits=12, decimal_places=2, default=Decimal("0.00"), validators=_non_negative
+    )
+    housing_allowance = models.DecimalField(
+        max_digits=12, decimal_places=2, default=Decimal("0.00"), validators=_non_negative
+    )
+    transport_allowance = models.DecimalField(
+        max_digits=12, decimal_places=2, default=Decimal("0.00"), validators=_non_negative
+    )
+    medical_allowance = models.DecimalField(
+        max_digits=12, decimal_places=2, default=Decimal("0.00"), validators=_non_negative
+    )
+    bonus = models.DecimalField(
+        max_digits=12, decimal_places=2, default=Decimal("0.00"), validators=_non_negative
+    )
+    overtime_pay = models.DecimalField(
+        max_digits=12, decimal_places=2, default=Decimal("0.00"), validators=_non_negative
+    )
+
+    tax = models.DecimalField(
+        max_digits=12, decimal_places=2, default=Decimal("0.00"), validators=_non_negative
+    )
+    pension = models.DecimalField(
+        max_digits=12, decimal_places=2, default=Decimal("0.00"), validators=_non_negative
+    )
+    other_deductions = models.DecimalField(
+        max_digits=12, decimal_places=2, default=Decimal("0.00"), validators=_non_negative
+    )
 
     generated_on = models.DateTimeField(auto_now_add=True)
     updated_on = models.DateTimeField(auto_now=True)
