@@ -154,3 +154,16 @@ stateDiagram-v2
     draft --> submitted : POST /submit/ (Admin/HR; visible to & notifies Employee)
     submitted --> acknowledged : POST /acknowledge/ (Employee owner)
 ```
+
+---
+
+## Query Indexes
+
+In addition to primary keys, foreign keys, and `unique_together` constraints, explicit B-tree indexes accelerate high-traffic filters and dashboard aggregations:
+
+- `notifications.Notification`: `(user, is_read)` (`notif_user_is_read_idx`) — unread badge count & inbox filtering
+- `attendance.Attendance`: `(date, status)` (`att_date_status_idx`) — daily KPIs & monthly reports
+- `leaves.Leave`: `(status, start_date)` (`leave_status_start_idx`) — pending queue & date-range queries
+- `payroll.PayrollPeriod`: `(status)` (`payroll_period_status_idx`) — finalized payroll filtering
+- `performance.PerformanceReview`: `(status)` (`perf_review_status_idx`) — submitted/acknowledged review queries
+- `audit.AuditLog`: `model_name`, `timestamp` — Admin audit trail filters & ordering
