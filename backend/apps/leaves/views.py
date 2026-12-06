@@ -100,7 +100,7 @@ class LeaveViewSet(viewsets.ModelViewSet):
     def cancel(self, request, pk=None):
         leave_pk = self.get_object().pk  # has_object_permission already checked ownership
         with transaction.atomic():
-            leave = Leave.objects.select_for_update().select_related(
+            leave = Leave.objects.select_for_update(of=("self",)).select_related(
                 "employee", "employee__department", "approved_by"
             ).get(pk=leave_pk)
             if leave.status != Leave.Status.PENDING:

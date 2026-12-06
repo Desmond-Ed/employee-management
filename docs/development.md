@@ -5,7 +5,7 @@
 - **Docker & Docker Compose** (recommended for full stack: Postgres 16 + Redis 7 + Django + Celery + React)
 - Or for bare-metal development:
   - Python **3.12+**
-  - Node.js **20+**
+  - Node.js **22+**
   - PostgreSQL **16+** (and Redis **7+** if running Celery non-eager)
 
 ---

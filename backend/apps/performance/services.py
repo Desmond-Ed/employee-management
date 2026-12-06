@@ -11,7 +11,7 @@ def submit_review(review_pk):
     """Transition a review from DRAFT -> SUBMITTED and notify the employee."""
     with transaction.atomic():
         review = (
-            PerformanceReview.objects.select_for_update()
+            PerformanceReview.objects.select_for_update(of=("self",))
             .select_related("employee", "employee__department", "employee__user_account", "reviewer")
             .get(pk=review_pk)
         )
@@ -36,7 +36,7 @@ def acknowledge_review(review_pk, user):
     """Transition an employee's own review from SUBMITTED -> ACKNOWLEDGED."""
     with transaction.atomic():
         review = (
-            PerformanceReview.objects.select_for_update()
+            PerformanceReview.objects.select_for_update(of=("self",))
             .select_related("employee", "employee__department", "employee__user_account", "reviewer")
             .get(pk=review_pk)
         )
