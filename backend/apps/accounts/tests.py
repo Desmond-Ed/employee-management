@@ -400,3 +400,72 @@ class SeedEmsDataCommandTests(APITestCase):
 
         call_command("seed_ems_data", force=True)
         self.assertEqual(Employee.objects.count(), 3)
+
+
+class AuthThrottleTests(APITestCase):
+    def test_login_endpoint_is_rate_limited(self):
+        for _ in range(5):
+            resp = self.client.post(
+                "/api/v1/auth/login/",
+                {"email": "missing@example.com", "password": "WrongPassword#1"},
+                format="json",
+            )
+            self.assertEqual(resp.status_code, 401)
+
+        throttled = self.client.post(
+            "/api/v1/auth/login/",
+            {"email": "missing@example.com", "password": "WrongPassword#1"},
+            format="json",
+        )
+        self.assertEqual(throttled.status_code, 429)
+
+    def test_register_endpoint_is_rate_limited(self):
+        for idx in range(5):
+            resp = self.client.post(
+                "/api/v1/auth/register/",
+                {
+                    "username": f"throttleuser{idx}",
+                    "email": f"throttle{idx}@example.com",
+                    "password": "Strong#Password99",
+                    "first_name": "Throttle",
+                    "last_name": "User",
+                },
+                format="json",
+            )
+            self.assertEqual(resp.status_code, 201)
+
+        throttled = self.client.post(
+            "/api/v1/auth/register/",
+            {
+                "username": "throttleuser5",
+                "email": "throttle5@example.com",
+                "password": "Strong#Password99",
+                "first_name": "Throttle",
+                "last_name": "User",
+            },
+            format="json",
+        )
+        self.assertEqual(throttled.status_code, 429)
+
+    def test_change_password_endpoint_is_rate_limited(self):
+        user = User.objects.create_user(
+            username="pwthrottle",
+            email="pwthrottle@example.com",
+            password="OldPassword#99",
+            role=User.Role.EMPLOYEE,
+        )
+        self.client.force_authenticate(user=user)
+        for _ in range(5):
+            resp = self.client.post(
+                "/api/v1/auth/change-password/",
+                {"current_password": "WrongPassword#1", "new_password": "NewStrong#Password99"},
+                format="json",
+            )
+            self.assertEqual(resp.status_code, 400)
+
+        throttled = self.client.post(
+            "/api/v1/auth/change-password/",
+            {"current_password": "WrongPassword#1", "new_password": "NewStrong#Password99"},
+            format="json",
+        )
+        self.assertEqual(throttled.status_code, 429)

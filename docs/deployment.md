@@ -50,6 +50,8 @@ Set `SECURE_SSL_REDIRECT="True"` when terminating HTTPS at a reverse proxy/load 
 | `CELERY_RESULT_BACKEND` | Same as `CELERY_BROKER_URL` |
 | `CELERY_TASK_ALWAYS_EAGER` | `False` |
 | `SECURE_SSL_REDIRECT` | `True` (default when `DEBUG=False`; `/health/` is exempt) |
+| `LOG_FORMAT` | `json` (default when `DEBUG=False`; `text` in local dev) |
+| `THROTTLE_RATE_AUTH_LOGIN` | `5/min` (optional override for login/register/password-change scopes) |
 
 ### Frontend (Build-Time)
 
@@ -81,7 +83,7 @@ When `DEBUG=False`, `backend/config/settings.py` automatically enables:
 3. **Bootstrap Initial Admin (First Deploy Only)**
    - Run `python manage.py createsuperuser` — `UserManager.create_superuser()` automatically sets `role = "admin"`.
 4. **Post-deploy Smoke Checks**
-   - `GET https://<api-host>/health/` → `200 OK` with `{"status": "ok", "database": "ok"}`.
+   - `GET https://<api-host>/health/` → `200 OK` with `{"status": "ok", "database": "ok", "redis": "ok"}` (or `"redis": "skipped"` when `CELERY_TASK_ALWAYS_EAGER=True`), plus an `X-Request-ID` response header.
    - `GET https://<api-host>/api/v1/docs/` → OpenAPI Swagger UI loads.
    - Confirm Celery worker is connected to Redis and processing `notify_period_processed_task`.
    - Log in via the frontend as Admin, HR, and Employee to verify JWT auth, CORS (`Content-Disposition` exposed for CSV/PDF downloads), and role redirects.
