@@ -15,9 +15,22 @@ flowchart LR
     Worker --> PG
 ```
 
-- **Backend Web**: WSGI server (e.g. `gunicorn config.wsgi:application`) serving `/api/v1/`, `/admin/`, `/health/`, and static assets via **WhiteNoise**.
+- **Backend Web**: WSGI server (`gunicorn config.wsgi:application --workers 3`) running as a non-root user in `backend/Dockerfile` with `collectstatic` baked in for **WhiteNoise**.
 - **Celery Worker**: Separate background process running `celery -A config worker -l info` against the same `DATABASE_URL` and `CELERY_BROKER_URL`.
-- **Frontend**: Static build (`npm run build` → `frontend/dist/`) served over HTTPS with SPA fallback routing to `index.html`.
+- **Frontend**: Multi-stage `frontend/Dockerfile` (`production` target) builds `frontend/dist/` and serves it via **Nginx** (`frontend/nginx.conf`) with SPA `try_files $uri $uri/ /index.html` fallback.
+
+### Production Docker Compose
+
+Run the full production-configured stack locally or on a single VM using `docker-compose.prod.yml`:
+
+```bash
+SECRET_KEY="<32+-char-random-secret>" \
+POSTGRES_PASSWORD="<strong-db-password>" \
+SECURE_SSL_REDIRECT="False" \
+docker compose -f docker-compose.prod.yml up --build -d
+```
+
+Set `SECURE_SSL_REDIRECT="True"` when terminating HTTPS at a reverse proxy/load balancer.
 
 ---
 

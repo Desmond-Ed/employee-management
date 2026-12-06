@@ -97,6 +97,32 @@ class LogoutSerializer(serializers.Serializer):
     refresh = serializers.CharField()
 
 
+class ChangePasswordSerializer(serializers.Serializer):
+    current_password = serializers.CharField(write_only=True)
+    new_password = serializers.CharField(write_only=True, min_length=8)
+
+    def validate_current_password(self, value):
+        user = self.context["request"].user
+        if not user.check_password(value):
+            raise serializers.ValidationError("Current password is incorrect.")
+        return value
+
+    def validate_new_password(self, value):
+        user = self.context["request"].user
+        try:
+            validate_password(value, user=user)
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError(list(exc.messages)) from exc
+        return value
+
+    def validate(self, attrs):
+        if attrs.get("current_password") == attrs.get("new_password"):
+            raise serializers.ValidationError(
+                {"new_password": "New password must differ from current password."}
+            )
+        return attrs
+
+
 class RegisterSerializer(serializers.ModelSerializer):
     # min_length is a fast fail; the real check is validate_password()
     # below, which runs Django's configured AUTH_PASSWORD_VALIDATORS

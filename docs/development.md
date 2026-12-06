@@ -46,6 +46,8 @@ pip install -r requirements.txt
 cp .env.example .env
 python manage.py migrate
 python manage.py createsuperuser
+# Optional: seed idempotent demo data (admin@ems.local, hr@ems.local, employee@ems.local)
+python manage.py seed_ems_data
 python manage.py runserver
 ```
 

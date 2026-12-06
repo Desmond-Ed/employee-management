@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
+import ChangePasswordModal from "../components/ChangePasswordModal";
 import { useAuth } from "../hooks/useAuth";
 import api from "../services/api";
 
@@ -29,6 +30,7 @@ export default function DashboardLayout({ title, subtitle, actions, children }) 
   const navigate = useNavigate();
   const location = useLocation();
   const [unreadCount, setUnreadCount] = useState(0);
+  const [showPasswordModal, setShowPasswordModal] = useState(false);
   const meta = ROLE_META[role] ?? ROLE_META.employee;
 
   useEffect(() => {
@@ -121,6 +123,13 @@ export default function DashboardLayout({ title, subtitle, actions, children }) 
               {user?.email || "Signed in"}
             </span>
           </div>
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            onClick={() => setShowPasswordModal(true)}
+          >
+            Change password
+          </button>
           <button type="button" className="btn btn-secondary" onClick={handleLogout}>
             Sign out
           </button>
@@ -152,6 +161,9 @@ export default function DashboardLayout({ title, subtitle, actions, children }) 
 
         <main className="app-main">{children}</main>
       </div>
+      {showPasswordModal && (
+        <ChangePasswordModal onClose={() => setShowPasswordModal(false)} />
+      )}
     </div>
   );
 }

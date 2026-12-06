@@ -12,6 +12,7 @@ from .permissions import IsAdmin
 from .serializers import (
     AdminUserCreateSerializer,
     AdminUserSerializer,
+    ChangePasswordSerializer,
     LogoutSerializer,
     RegisterSerializer,
     RoleAwareTokenObtainPairSerializer,
@@ -75,6 +76,23 @@ class MeView(APIView):
     @extend_schema(responses=UserSerializer)
     def get(self, request):
         return Response(UserSerializer(request.user).data)
+
+
+class ChangePasswordView(APIView):
+    """Self-service password change for the authenticated user."""
+
+    permission_classes = [permissions.IsAuthenticated]
+
+    @extend_schema(
+        request=ChangePasswordSerializer,
+        responses={200: {"type": "object", "properties": {"detail": {"type": "string"}}}},
+    )
+    def post(self, request):
+        serializer = ChangePasswordSerializer(data=request.data, context={"request": request})
+        serializer.is_valid(raise_exception=True)
+        request.user.set_password(serializer.validated_data["new_password"])
+        request.user.save(update_fields=["password"])
+        return Response({"detail": "Password updated successfully."}, status=status.HTTP_200_OK)
 
 
 class UserManagementViewSet(viewsets.ModelViewSet):

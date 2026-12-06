@@ -1,9 +1,13 @@
 from datetime import date
 
 from django.contrib.auth import get_user_model
+from django.core.management import call_command
+from django.core.management.base import CommandError
+from django.test import override_settings
 from rest_framework.test import APITestCase
 
-from apps.employees.models import Employee
+from apps.employees.models import Department, Employee
+from apps.payroll.models import Payroll, PayrollPeriod
 
 User = get_user_model()
 
@@ -310,3 +314,89 @@ class UserManagementTests(APITestCase):
         )
         self.assertEqual(ok_patch.status_code, 200)
         self.assertEqual(ok_patch.data["first_name"], "Updated")
+
+
+class ChangePasswordTests(APITestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(
+            username="pwuser",
+            email="pwuser@test.com",
+            password="OldPassword#99",
+            role=User.Role.EMPLOYEE,
+        )
+
+    def test_change_password_requires_authentication(self):
+        resp = self.client.post(
+            "/api/v1/auth/change-password/",
+            {"current_password": "OldPassword#99", "new_password": "NewStrong#Password99"},
+            format="json",
+        )
+        self.assertEqual(resp.status_code, 401)
+
+    def test_change_password_rejects_wrong_current_password(self):
+        self.client.force_authenticate(user=self.user)
+        resp = self.client.post(
+            "/api/v1/auth/change-password/",
+            {"current_password": "WrongPassword#1", "new_password": "NewStrong#Password99"},
+            format="json",
+        )
+        self.assertEqual(resp.status_code, 400)
+        self.assertIn("current_password", resp.data)
+
+    def test_change_password_enforces_password_validators(self):
+        self.client.force_authenticate(user=self.user)
+        resp = self.client.post(
+            "/api/v1/auth/change-password/",
+            {"current_password": "OldPassword#99", "new_password": "password"},
+            format="json",
+        )
+        self.assertEqual(resp.status_code, 400)
+        self.assertIn("new_password", resp.data)
+
+    def test_change_password_rejects_same_password(self):
+        self.client.force_authenticate(user=self.user)
+        resp = self.client.post(
+            "/api/v1/auth/change-password/",
+            {"current_password": "OldPassword#99", "new_password": "OldPassword#99"},
+            format="json",
+        )
+        self.assertEqual(resp.status_code, 400)
+        self.assertIn("new_password", resp.data)
+
+    def test_change_password_updates_credentials(self):
+        self.client.force_authenticate(user=self.user)
+        resp = self.client.post(
+            "/api/v1/auth/change-password/",
+            {"current_password": "OldPassword#99", "new_password": "NewStrong#Password99"},
+            format="json",
+        )
+        self.assertEqual(resp.status_code, 200)
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password("NewStrong#Password99"))
+        self.assertFalse(self.user.check_password("OldPassword#99"))
+
+
+class SeedEmsDataCommandTests(APITestCase):
+    @override_settings(DEBUG=True)
+    def test_seed_ems_data_is_idempotent(self):
+        call_command("seed_ems_data")
+        self.assertEqual(Department.objects.count(), 3)
+        self.assertEqual(Employee.objects.count(), 3)
+        self.assertEqual(User.objects.filter(email__endswith="@ems.local").count(), 3)
+        self.assertEqual(PayrollPeriod.objects.count(), 1)
+        self.assertEqual(Payroll.objects.count(), 3)
+
+        # Running a second time must not duplicate records.
+        call_command("seed_ems_data")
+        self.assertEqual(Department.objects.count(), 3)
+        self.assertEqual(Employee.objects.count(), 3)
+        self.assertEqual(User.objects.filter(email__endswith="@ems.local").count(), 3)
+        self.assertEqual(Payroll.objects.count(), 3)
+
+    @override_settings(DEBUG=False)
+    def test_seed_ems_data_blocks_production_without_force(self):
+        with self.assertRaises(CommandError):
+            call_command("seed_ems_data")
+
+        call_command("seed_ems_data", force=True)
+        self.assertEqual(Employee.objects.count(), 3)
