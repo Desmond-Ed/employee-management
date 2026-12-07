@@ -44,7 +44,7 @@ services:
       CELERY_TASK_ALWAYS_EAGER: "False"
       SECURE_SSL_REDIRECT: ${SECURE_SSL_REDIRECT:-True}
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health/', timeout=3)"]
+      test: ["CMD", "python", "-c", "import os, urllib.request; raw = os.environ.get('ALLOWED_HOSTS', 'localhost').split(',')[0].strip(); host = 'localhost' if (not raw or raw == '*') else raw; req = urllib.request.Request('http://127.0.0.1:8000/health/', headers={'Host': host}); urllib.request.urlopen(req, timeout=3)"]
       interval: 10s
       timeout: 5s
       retries: 5
