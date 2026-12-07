@@ -94,6 +94,7 @@ employee-management/
 | 13 | Scoped auth throttling, Redis `/health/` probe, `X-Request-ID` & structured JSON logging | Done |
 | 14 | Self-service profile update (`PATCH /auth/me/`), `/profile` page, README & `CHANGELOG.md` sync | Done |
 | 15 | Full frontend workflow, role dashboard, CSV export, and Axios JWT refresh interceptor tests | Done |
+| 16 | Production hardening (Redis cache, `SECRET_KEY` guard, live `/health/` probe, zero OpenAPI warnings, Nginx/Compose hardening) | Done |
 
 ## Verification
 

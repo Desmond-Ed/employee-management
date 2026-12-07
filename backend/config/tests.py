@@ -1,8 +1,13 @@
+import json
+import os
+import subprocess
+import sys
 from datetime import date
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 import yaml
 from django.contrib.auth import get_user_model
+from django.core.exceptions import ImproperlyConfigured
 from django.db import DatabaseError
 from django.test import override_settings
 from rest_framework.test import APITestCase
@@ -12,6 +17,11 @@ from apps.notifications.models import Notification
 from apps.payroll.models import Payroll, PayrollPeriod
 from apps.payroll.tasks import notify_period_processed_task
 from config import celery_app
+from config.settings import (
+    _DEV_FALLBACK_SECRET_KEY,
+    _build_caches,
+    _validate_secret_key,
+)
 
 User = get_user_model()
 
@@ -24,8 +34,17 @@ class HealthCheckTests(APITestCase):
         self.assertEqual(resp.json(), {"status": "ok", "database": "ok", "redis": "skipped"})
 
     @override_settings(CELERY_TASK_ALWAYS_EAGER=True)
+    def test_health_check_executes_live_select_1_query(self):
+        mock_cursor = MagicMock()
+        mock_cursor.__enter__.return_value = mock_cursor
+        with patch("config.urls.connection.cursor", return_value=mock_cursor):
+            resp = self.client.get("/health/")
+        self.assertEqual(resp.status_code, 200)
+        mock_cursor.execute.assert_called_once_with("SELECT 1")
+
+    @override_settings(CELERY_TASK_ALWAYS_EAGER=True)
     def test_health_check_returns_503_when_database_unavailable(self):
-        with patch("config.urls.connection.ensure_connection", side_effect=DatabaseError("db down")):
+        with patch("config.urls.connection.cursor", side_effect=DatabaseError("db down")):
             resp = self.client.get("/health/")
         self.assertEqual(resp.status_code, 503)
         self.assertEqual(
@@ -70,6 +89,95 @@ class OpenAPISchemaAndDocsTests(APITestCase):
     def test_docs_endpoint_returns_200(self):
         resp = self.client.get("/api/v1/docs/")
         self.assertEqual(resp.status_code, 200)
+
+    def test_schema_includes_bearer_jwt_security_scheme_with_zero_warnings(self):
+        from drf_spectacular.drainage import GENERATOR_STATS
+        from drf_spectacular.generators import SchemaGenerator
+
+        GENERATOR_STATS.reset()
+        schema = SchemaGenerator().get_schema(request=None, public=True)
+        self.assertEqual(len(GENERATOR_STATS._warn_cache), 0)
+        self.assertEqual(len(GENERATOR_STATS._error_cache), 0)
+        self.assertEqual(
+            schema["components"]["securitySchemes"]["jwtAuth"],
+            {
+                "type": "http",
+                "scheme": "bearer",
+                "bearerFormat": "JWT",
+            },
+        )
+
+
+class ProductionHardeningSettingsTests(APITestCase):
+    def test_secret_key_guard_rejects_missing_default_and_short_keys_in_production(self):
+        for bad_key in ("", _DEV_FALLBACK_SECRET_KEY, "too-short-secret-key"):
+            with self.assertRaises(ImproperlyConfigured):
+                _validate_secret_key(bad_key, debug=False)
+
+        strong_key = "a-valid-production-secret-key-at-least-32-chars"
+        self.assertEqual(_validate_secret_key(strong_key, debug=False), strong_key)
+        self.assertEqual(
+            _validate_secret_key(_DEV_FALLBACK_SECRET_KEY, debug=True),
+            _DEV_FALLBACK_SECRET_KEY,
+        )
+
+    def test_build_caches_uses_redis_when_configured_or_non_eager_and_locmem_otherwise(self):
+        explicit = _build_caches(
+            redis_cache_url="redis://cache:6379/1",
+            celery_broker_url="redis://broker:6379/0",
+            celery_always_eager=True,
+        )
+        self.assertEqual(explicit["default"]["BACKEND"], "django.core.cache.backends.redis.RedisCache")
+        self.assertEqual(explicit["default"]["LOCATION"], "redis://cache:6379/1")
+
+        derived = _build_caches(
+            redis_cache_url="",
+            celery_broker_url="redis://broker:6379/0",
+            celery_always_eager=False,
+        )
+        self.assertEqual(derived["default"]["BACKEND"], "django.core.cache.backends.redis.RedisCache")
+        self.assertEqual(derived["default"]["LOCATION"], "redis://broker:6379/0")
+
+        local = _build_caches(
+            redis_cache_url="",
+            celery_broker_url="redis://broker:6379/0",
+            celery_always_eager=True,
+        )
+        self.assertEqual(local["default"]["BACKEND"], "django.core.cache.backends.locmem.LocMemCache")
+
+    def test_production_settings_enforce_json_renderer_and_authenticated_openapi(self):
+        env = os.environ.copy()
+        env.update(
+            {
+                "DEBUG": "False",
+                "SECRET_KEY": "prod-test-secret-key-that-is-well-over-32-characters",
+                "ALLOWED_HOSTS": "ems.example.com",
+                "DATABASE_URL": "sqlite:///:memory:",
+                "CSRF_TRUSTED_ORIGINS": "https://ems.example.com, https://admin.example.com",
+            }
+        )
+        code = (
+            "import json, config.settings as s; "
+            "print(json.dumps({"
+            "'renderers': list(s.REST_FRAMEWORK['DEFAULT_RENDERER_CLASSES']), "
+            "'serve_perms': list(s.SPECTACULAR_SETTINGS['SERVE_PERMISSIONS']), "
+            "'csrf': list(s.CSRF_TRUSTED_ORIGINS)"
+            "}))"
+        )
+        proc = subprocess.run(
+            [sys.executable, "-c", code],
+            env=env,
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        result = json.loads(proc.stdout.strip())
+        self.assertEqual(result["renderers"], ["rest_framework.renderers.JSONRenderer"])
+        self.assertEqual(result["serve_perms"], ["rest_framework.permissions.IsAuthenticated"])
+        self.assertEqual(
+            result["csrf"],
+            ["https://ems.example.com", "https://admin.example.com"],
+        )
 
 
 class CeleryPayrollTaskTests(APITestCase):
