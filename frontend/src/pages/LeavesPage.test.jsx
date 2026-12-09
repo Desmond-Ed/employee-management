@@ -1,6 +1,7 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { ToastProvider } from "../components/ui/ToastProvider";
 import api from "../services/api";
 import LeavesPage from "./LeavesPage";
 
@@ -47,6 +48,16 @@ function setupRole(role) {
   });
 }
 
+function renderLeavesPage() {
+  return render(
+    <ToastProvider defaultDuration={0}>
+      <MemoryRouter initialEntries={["/leaves"]}>
+        <LeavesPage />
+      </MemoryRouter>
+    </ToastProvider>,
+  );
+}
+
 describe("LeavesPage", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -67,38 +78,42 @@ describe("LeavesPage", () => {
       }
       if (url === "/employees/") {
         return Promise.resolve({
-          data: { count: 1, next: null, results: [{ id: 1, employee_code: "EMP-001", name: "Ada Lovelace" }] },
+          data: {
+            count: 1,
+            next: null,
+            results: [{ id: 1, employee_code: "EMP-001", name: "Ada Lovelace" }],
+          },
         });
       }
       return Promise.resolve({ data: [] });
     });
   });
 
-  it("loads balances and submits POST /leaves/ for Employee role", async () => {
+  it("loads visual balances and submits POST /leaves/ via SlideOverDrawer for Employee role", async () => {
     setupRole("employee");
     api.post.mockResolvedValueOnce({ data: SAMPLE_LEAVE });
 
-    render(
-      <MemoryRouter initialEntries={["/leaves"]}>
-        <LeavesPage />
-      </MemoryRouter>,
-    );
+    renderLeavesPage();
 
     await waitFor(() => {
       expect(screen.getByText("My Leave History")).toBeInTheDocument();
       expect(screen.getByText("10")).toBeInTheDocument();
+      expect(screen.getByText("83%")).toBeInTheDocument();
     });
 
-    fireEvent.change(screen.getByLabelText("Start Date"), {
+    fireEvent.click(screen.getByRole("button", { name: "Apply for Leave" }));
+    const drawer = screen.getByRole("dialog", { name: "Apply for Leave" });
+
+    fireEvent.change(within(drawer).getByLabelText("Start Date"), {
       target: { value: "2026-12-15" },
     });
-    fireEvent.change(screen.getByLabelText("End Date"), {
+    fireEvent.change(within(drawer).getByLabelText("End Date"), {
       target: { value: "2026-12-16" },
     });
-    fireEvent.change(screen.getByLabelText("Reason"), {
+    fireEvent.change(within(drawer).getByLabelText("Reason"), {
       target: { value: "Rest" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Apply for Leave" }));
+    fireEvent.click(within(drawer).getByRole("button", { name: "Submit Request" }));
 
     await waitFor(() => {
       expect(api.post).toHaveBeenCalledWith("/leaves/", {
@@ -108,18 +123,14 @@ describe("LeavesPage", () => {
         reason: "Rest",
       });
     });
-    expect(screen.getByText("Leave request submitted.")).toBeInTheDocument();
+    expect(screen.getAllByText("Leave request submitted.").length).toBeGreaterThan(0);
   });
 
   it("allows HR role to approve a pending leave via PATCH /leaves/{id}/approve/", async () => {
     setupRole("hr");
     api.patch.mockResolvedValueOnce({ data: { ...SAMPLE_LEAVE, status: "approved" } });
 
-    render(
-      <MemoryRouter initialEntries={["/leaves"]}>
-        <LeavesPage />
-      </MemoryRouter>,
-    );
+    renderLeavesPage();
 
     await waitFor(() => {
       expect(screen.getByText("Leave Requests")).toBeInTheDocument();

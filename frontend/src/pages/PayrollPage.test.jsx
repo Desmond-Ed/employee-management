@@ -1,6 +1,7 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { ToastProvider } from "../components/ui/ToastProvider";
 import api from "../services/api";
 import PayrollPage from "./PayrollPage";
 
@@ -49,6 +50,16 @@ function setupRole(role) {
   });
 }
 
+function renderPayrollPage() {
+  return render(
+    <ToastProvider defaultDuration={0}>
+      <MemoryRouter initialEntries={["/payroll"]}>
+        <PayrollPage />
+      </MemoryRouter>
+    </ToastProvider>,
+  );
+}
+
 describe("PayrollPage", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -76,36 +87,55 @@ describe("PayrollPage", () => {
   it("loads /payroll/me/ only for Employee role and hides period management controls", async () => {
     setupRole("employee");
 
-    render(
-      <MemoryRouter initialEntries={["/payroll"]}>
-        <PayrollPage />
-      </MemoryRouter>,
-    );
+    renderPayrollPage();
 
     await waitFor(() => {
       expect(api.get).toHaveBeenCalledWith("/payroll/me/");
     });
 
     expect(api.get).not.toHaveBeenCalledWith("/payroll/periods/");
+    expect(screen.queryByRole("button", { name: "Create Draft Period" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Generate" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Delete" })).not.toBeInTheDocument();
   });
 
-  it("allows HR role to generate a draft period while hiding Admin-only Delete", async () => {
+  it("allows HR role to create via SlideOverDrawer and generate a draft period while hiding Delete", async () => {
     setupRole("hr");
+    api.post.mockResolvedValueOnce({ data: { ...DRAFT_PERIOD, id: 4, month: 1, year: 2027 } });
     api.post.mockResolvedValueOnce({ data: { ...DRAFT_PERIOD, status: "processing" } });
 
-    render(
-      <MemoryRouter initialEntries={["/payroll"]}>
-        <PayrollPage />
-      </MemoryRouter>,
-    );
+    renderPayrollPage();
 
     await waitFor(() => {
       expect(screen.getByRole("button", { name: "Generate" })).toBeInTheDocument();
     });
 
     expect(screen.queryByRole("button", { name: "Delete" })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Create Draft Period" }));
+    const drawer = screen.getByRole("dialog", { name: "Create Draft Payroll Period" });
+    fireEvent.change(within(drawer).getByLabelText("Month (1–12)"), {
+      target: { value: "1" },
+    });
+    fireEvent.change(within(drawer).getByLabelText("Year"), {
+      target: { value: "2027" },
+    });
+    fireEvent.change(within(drawer).getByLabelText("Start Date"), {
+      target: { value: "2027-01-01" },
+    });
+    fireEvent.change(within(drawer).getByLabelText("End Date"), {
+      target: { value: "2027-01-31" },
+    });
+    fireEvent.click(within(drawer).getByRole("button", { name: "Save Draft Period" }));
+
+    await waitFor(() => {
+      expect(api.post).toHaveBeenCalledWith("/payroll/periods/", {
+        month: 1,
+        year: 2027,
+        start_date: "2027-01-01",
+        end_date: "2027-01-31",
+      });
+    });
 
     fireEvent.click(screen.getByRole("button", { name: "Generate" }));
 
@@ -114,21 +144,21 @@ describe("PayrollPage", () => {
     });
   });
 
-  it("allows Admin role to delete a draft payroll period", async () => {
+  it("requires ConfirmDialog confirmation before Admin deletes a draft payroll period", async () => {
     setupRole("admin");
     api.delete.mockResolvedValueOnce({});
 
-    render(
-      <MemoryRouter initialEntries={["/payroll"]}>
-        <PayrollPage />
-      </MemoryRouter>,
-    );
+    renderPayrollPage();
 
     await waitFor(() => {
       expect(screen.getByRole("button", { name: "Delete" })).toBeInTheDocument();
     });
 
     fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+    const dialog = screen.getByRole("dialog", { name: "Delete draft payroll period?" });
+    expect(api.delete).not.toHaveBeenCalled();
+
+    fireEvent.click(within(dialog).getByRole("button", { name: "Confirm Delete" }));
 
     await waitFor(() => {
       expect(api.delete).toHaveBeenCalledWith("/payroll/periods/3/");

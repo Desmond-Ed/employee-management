@@ -2,6 +2,11 @@
 
 All notable changes to the Employee Management System are tracked here by delivery phase.
 
+## Phase 18 — Modern Responsive SaaS UI Overhaul
+- **18A (SaaS Design System & Shell):** Configured Tailwind CSS v4 (`@tailwindcss/vite`) + `lucide-react` icons; added reusable `components/ui/` primitives (`Avatar`, `SlideOverDrawer`, `ConfirmDialog`, `ToastProvider`/`useToast`, `Skeleton`); redesigned `DashboardLayout` (sticky dark-zinc sidebar + mobile slide-over drawer), split-screen `LoginPage`, `ChangePasswordModal`, `DataState`, `ErrorBoundary`, and `UnauthorizedPage`.
+- **18B (Dashboards & Directory Overhaul):** Migrated `OrgSummaryCards`, `ReportExportCard`, `AdminDashboard`, `HRDashboard`, and `EmployeeDashboard` with visual progress bars and responsive table-to-card layouts; moved `EmployeesPage`, `DepartmentsPage`, and `UsersPage` creation/edit forms into `SlideOverDrawer` and protected Admin deletes with `ConfirmDialog`.
+- **18C (Operations Pages & Legacy CSS Cleanup):** Migrated `LeavesPage`, `PayrollPage`, `PerformancePage`, `AttendancePage`, `NotificationsPage`, `AuditLogPage`, and `ProfilePage` to Tailwind + `lucide-react` with `SlideOverDrawer` forms, `ConfirmDialog` delete gates on `PayrollPage` and `PerformancePage`, visual leave-balance progress cards, and single-DOM responsive table-to-card views; stripped unused legacy CSS from `frontend/src/index.css` and synced docs/tests.
+
 ## Phase 17 — CI & Docker Polish
 - Upgraded GitHub Actions in `.github/workflows/ci.yml` to Node 24-native major versions (`actions/checkout@v7`, `actions/setup-python@v7`, `actions/setup-node@v7`) to eliminate Node 20 deprecation warnings.
 - Converted `backend/Dockerfile` to a 2-stage build (`builder` installs `gcc`/`libpq-dev` into `/opt/venv`; `runtime` uses `python:3.12-slim` with only `libpq5`, non-root `appuser`, and `collectstatic`).

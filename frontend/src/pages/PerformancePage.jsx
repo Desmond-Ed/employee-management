@@ -1,32 +1,30 @@
 import { useCallback, useEffect, useState } from "react";
+import {
+  AlertCircle,
+  Award,
+  CheckCircle2,
+  ClipboardList,
+  Plus,
+  RefreshCw,
+  Send,
+  Star,
+  Trash2,
+} from "lucide-react";
 import DataState from "../components/DataState";
+import Avatar from "../components/ui/Avatar";
+import ConfirmDialog from "../components/ui/ConfirmDialog";
+import SlideOverDrawer from "../components/ui/SlideOverDrawer";
+import { useToast } from "../components/ui/useToast";
 import { useAuth } from "../hooks/useAuth";
 import DashboardLayout from "../layouts/DashboardLayout";
 import api from "../services/api";
+import { extractApiError, fetchAllPages, unwrapRows } from "../utils/apiHelpers";
 
 const REVIEW_BADGE_CLASS = {
-  draft: "badge-neutral",
-  submitted: "badge-warning",
-  acknowledged: "badge-success",
+  draft: "bg-zinc-100 text-zinc-700 ring-zinc-200/70",
+  submitted: "bg-amber-50 text-amber-700 ring-amber-200/70",
+  acknowledged: "bg-emerald-50 text-emerald-700 ring-emerald-200/70",
 };
-
-function unwrapRows(data) {
-  return Array.isArray(data) ? data : (data?.results ?? []);
-}
-
-function extractApiError(err, fallback) {
-  const data = err?.response?.data;
-  if (!data) return fallback;
-  if (typeof data.detail === "string") return data.detail;
-  if (typeof data === "string") return data;
-  if (typeof data === "object") {
-    const firstKey = Object.keys(data)[0];
-    const val = data[firstKey];
-    if (Array.isArray(val) && val.length > 0) return `${firstKey}: ${val[0]}`;
-    if (typeof val === "string") return val;
-  }
-  return fallback;
-}
 
 function getTodayIso() {
   return new Date().toISOString().slice(0, 10);
@@ -43,8 +41,19 @@ const INITIAL_FORM = {
   comments: "",
 };
 
+function RatingStars({ rating }) {
+  const numeric = Number(rating ?? 0);
+  return (
+    <span className="inline-flex items-center gap-1 rounded-md bg-amber-50 px-2 py-0.5 font-mono text-xs font-semibold text-amber-800 ring-1 ring-inset ring-amber-200/70">
+      <Star className="h-3 w-3 fill-amber-500 text-amber-500" aria-hidden="true" />
+      <span>{numeric} / 5</span>
+    </span>
+  );
+}
+
 export default function PerformancePage() {
   const { role } = useAuth();
+  const toast = useToast();
   const isAdminOrHr = role === "admin" || role === "hr";
 
   // Employee self-service state
@@ -63,16 +72,18 @@ export default function PerformancePage() {
   const [reviewsError, setReviewsError] = useState(null);
   const [statusFilter, setStatusFilter] = useState("");
 
-  // Create form state
+  // Create drawer state
+  const [drawerOpen, setDrawerOpen] = useState(false);
   const [formState, setFormState] = useState(INITIAL_FORM);
   const [creating, setCreating] = useState(false);
   const [formError, setFormError] = useState(null);
-  const [formSuccess, setFormSuccess] = useState(null);
 
-  // Row actions
+  // Row actions & ConfirmDialog delete
   const [rowBusyId, setRowBusyId] = useState(null);
   const [rowActionError, setRowActionError] = useState(null);
   const [rowActionMessage, setRowActionMessage] = useState(null);
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [deleting, setDeleting] = useState(false);
 
   const loadMyReviews = useCallback(async () => {
     setMyLoading(true);
@@ -98,15 +109,7 @@ export default function PerformancePage() {
 
   const loadEmployees = useCallback(async () => {
     try {
-      const collected = [];
-      let nextUrl = "/employees/";
-      let guard = 0;
-      while (nextUrl && guard < 20) {
-        const response = await api.get(nextUrl);
-        collected.push(...unwrapRows(response.data));
-        nextUrl = Array.isArray(response.data) ? null : response.data?.next ?? null;
-        guard += 1;
-      }
+      const collected = await fetchAllPages("/employees/");
       setEmployees(collected);
     } catch {
       setEmployees([]);
@@ -149,9 +152,12 @@ export default function PerformancePage() {
     try {
       await api.post(`/performance/${reviewId}/acknowledge/`);
       setAckSuccess("Performance review acknowledged.");
+      toast.success("Performance review acknowledged.");
       await loadMyReviews();
     } catch (err) {
-      setAckError(extractApiError(err, "Unable to acknowledge performance review."));
+      const msg = extractApiError(err, "Unable to acknowledge performance review.");
+      setAckError(msg);
+      toast.error(msg);
     } finally {
       setAckBusyId(null);
     }
@@ -161,7 +167,7 @@ export default function PerformancePage() {
     e.preventDefault();
     setCreating(true);
     setFormError(null);
-    setFormSuccess(null);
+    setRowActionMessage(null);
     try {
       await api.post("/performance/", {
         employee: Number(formState.employee),
@@ -173,7 +179,9 @@ export default function PerformancePage() {
         areas_for_improvement: formState.areas_for_improvement,
         comments: formState.comments,
       });
-      setFormSuccess("Draft performance review created.");
+      setRowActionMessage("Draft performance review created.");
+      toast.success("Draft performance review created.");
+      setDrawerOpen(false);
       setFormState({ ...INITIAL_FORM, review_date: getTodayIso() });
       await Promise.all([loadReviews(statusFilter), loadSummary()]);
     } catch (err) {
@@ -190,26 +198,35 @@ export default function PerformancePage() {
     try {
       await api.post(`/performance/${reviewId}/submit/`);
       setRowActionMessage("Review submitted to employee.");
+      toast.success("Review submitted to employee.");
       await Promise.all([loadReviews(statusFilter), loadSummary()]);
     } catch (err) {
-      setRowActionError(extractApiError(err, "Unable to submit performance review."));
+      const msg = extractApiError(err, "Unable to submit performance review.");
+      setRowActionError(msg);
+      toast.error(msg);
     } finally {
       setRowBusyId(null);
     }
   }
 
-  async function handleDeleteReview(reviewId) {
-    setRowBusyId(reviewId);
+  async function handleConfirmDeleteReview() {
+    if (!deleteTarget) return;
+    setDeleting(true);
     setRowActionError(null);
     setRowActionMessage(null);
     try {
-      await api.delete(`/performance/${reviewId}/`);
+      await api.delete(`/performance/${deleteTarget.id}/`);
       setRowActionMessage("Performance review deleted.");
+      toast.success("Performance review deleted.");
+      setDeleteTarget(null);
       await Promise.all([loadReviews(statusFilter), loadSummary()]);
     } catch (err) {
-      setRowActionError(extractApiError(err, "Unable to delete performance review."));
+      const msg = extractApiError(err, "Unable to delete performance review.");
+      setRowActionError(msg);
+      toast.error(msg);
+      setDeleteTarget(null);
     } finally {
-      setRowBusyId(null);
+      setDeleting(false);
     }
   }
 
@@ -231,26 +248,55 @@ export default function PerformancePage() {
           : "Review your submitted evaluations and acknowledge feedback."
       }
       actions={
-        <button
-          type="button"
-          className="btn btn-secondary btn-sm"
-          onClick={handleRefresh}
-          disabled={isAdminOrHr ? reviewsLoading : myLoading}
-        >
-          Refresh
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={handleRefresh}
+            disabled={isAdminOrHr ? reviewsLoading : myLoading}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 disabled:opacity-55"
+          >
+            <RefreshCw
+              className={`h-3.5 w-3.5 ${
+                (isAdminOrHr ? reviewsLoading : myLoading) ? "animate-spin" : ""
+              }`}
+              aria-hidden="true"
+            />
+            <span className="hidden sm:inline">Refresh</span>
+          </button>
+          {isAdminOrHr && (
+            <button
+              type="button"
+              onClick={() => {
+                setFormError(null);
+                setDrawerOpen(true);
+              }}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-teal-700 px-3 py-1.5 text-xs font-semibold text-white shadow-xs hover:bg-teal-800"
+            >
+              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Create Review</span>
+            </button>
+          )}
+        </div>
       }
     >
       {!isAdminOrHr ? (
-        <div className="dashboard-stack">
+        <div className="space-y-5">
           {ackError && (
-            <div className="alert alert-error" role="alert">
-              {ackError}
+            <div
+              className="flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-700"
+              role="alert"
+            >
+              <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>{ackError}</span>
             </div>
           )}
           {ackSuccess && (
-            <div className="alert alert-success" role="status">
-              {ackSuccess}
+            <div
+              className="flex items-center gap-2 rounded-lg border border-teal-200 bg-teal-50 px-3.5 py-2.5 text-xs font-medium text-teal-800"
+              role="status"
+            >
+              <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>{ackSuccess}</span>
             </div>
           )}
 
@@ -262,65 +308,80 @@ export default function PerformancePage() {
             emptyMessage="Submitted performance reviews will appear here once shared by HR or Admin."
             onRetry={loadMyReviews}
           >
-            <div className="dashboard-stack">
+            <div className="space-y-5">
               {myReviews.map((review) => (
-                <section className="card" key={review.id}>
-                  <div className="card-header">
+                <section
+                  className="overflow-hidden rounded-xl border border-zinc-200/90 bg-white shadow-xs"
+                  key={review.id}
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-200/80 px-5 py-4">
                     <div>
-                      <h2 className="card-title">{review.review_period}</h2>
-                      <p className="card-subtitle">
-                        Review Date: {review.review_date} · Reviewer:{" "}
-                        {review.reviewer_email || "—"}
+                      <h2 className="text-base font-semibold tracking-tight text-zinc-950">
+                        {review.review_period}
+                      </h2>
+                      <p className="mt-0.5 text-xs text-zinc-500">
+                        Review Date: <span className="font-mono">{review.review_date}</span> ·
+                        Reviewer: {review.reviewer_email || "—"}
                       </p>
                     </div>
-                    <div className="btn-group">
-                      <span className="badge badge-accent font-mono">
-                        Rating: {review.rating} / 5
-                      </span>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <RatingStars rating={review.rating} />
                       <span
-                        className={`badge ${REVIEW_BADGE_CLASS[review.status] ?? "badge-neutral"}`}
+                        className={`inline-flex items-center rounded-md px-2 py-0.5 text-[11px] font-semibold capitalize ring-1 ring-inset ${
+                          REVIEW_BADGE_CLASS[review.status] ??
+                          "bg-zinc-100 text-zinc-700 ring-zinc-200/70"
+                        }`}
                       >
                         {review.status}
                       </span>
                       {review.status === "submitted" && (
                         <button
                           type="button"
-                          className="btn btn-primary btn-sm"
                           disabled={ackBusyId === review.id}
                           onClick={() => handleAcknowledge(review.id)}
+                          className="inline-flex items-center gap-1.5 rounded-lg bg-teal-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-teal-800 disabled:opacity-55"
                         >
-                          {ackBusyId === review.id ? "Acknowledging…" : "Acknowledge"}
+                          <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>
+                            {ackBusyId === review.id ? "Acknowledging…" : "Acknowledge"}
+                          </span>
                         </button>
                       )}
                     </div>
                   </div>
 
-                  <div className="card-body">
-                    <div className="key-value-list">
-                      <div className="kv-item">
-                        <span className="kv-label">Goals</span>
-                        <span className="kv-value" style={{ fontWeight: 400, fontSize: 14 }}>
-                          {review.goals || "—"}
-                        </span>
-                      </div>
-                      <div className="kv-item">
-                        <span className="kv-label">Strengths</span>
-                        <span className="kv-value" style={{ fontWeight: 400, fontSize: 14 }}>
-                          {review.strengths || "—"}
-                        </span>
-                      </div>
-                      <div className="kv-item">
-                        <span className="kv-label">Areas for Improvement</span>
-                        <span className="kv-value" style={{ fontWeight: 400, fontSize: 14 }}>
-                          {review.areas_for_improvement || "—"}
-                        </span>
-                      </div>
-                      <div className="kv-item">
-                        <span className="kv-label">Comments</span>
-                        <span className="kv-value" style={{ fontWeight: 400, fontSize: 14 }}>
-                          {review.comments || "—"}
-                        </span>
-                      </div>
+                  <div className="grid grid-cols-1 gap-4 p-5 sm:grid-cols-2">
+                    <div className="rounded-lg border border-zinc-200/70 bg-zinc-50/60 p-3.5">
+                      <span className="block text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
+                        Goals
+                      </span>
+                      <p className="mt-1.5 text-xs leading-relaxed text-zinc-800">
+                        {review.goals || "—"}
+                      </p>
+                    </div>
+                    <div className="rounded-lg border border-zinc-200/70 bg-zinc-50/60 p-3.5">
+                      <span className="block text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
+                        Strengths
+                      </span>
+                      <p className="mt-1.5 text-xs leading-relaxed text-zinc-800">
+                        {review.strengths || "—"}
+                      </p>
+                    </div>
+                    <div className="rounded-lg border border-zinc-200/70 bg-zinc-50/60 p-3.5">
+                      <span className="block text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
+                        Areas for Improvement
+                      </span>
+                      <p className="mt-1.5 text-xs leading-relaxed text-zinc-800">
+                        {review.areas_for_improvement || "—"}
+                      </p>
+                    </div>
+                    <div className="rounded-lg border border-zinc-200/70 bg-zinc-50/60 p-3.5">
+                      <span className="block text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
+                        Comments
+                      </span>
+                      <p className="mt-1.5 text-xs leading-relaxed text-zinc-800">
+                        {review.comments || "—"}
+                      </p>
                     </div>
                   </div>
                 </section>
@@ -329,206 +390,55 @@ export default function PerformancePage() {
           </DataState>
         </div>
       ) : (
-        <div className="dashboard-stack">
-          <section className="stat-grid" aria-label="Performance summary">
-            <article className="stat-card">
-              <span className="stat-label">Total Reviews</span>
-              <span className="stat-value">{summary?.total_reviews ?? 0}</span>
-              <span className="stat-meta">Across all review cycles</span>
+        <div className="space-y-6">
+          <section
+            className="grid grid-cols-1 gap-4 sm:grid-cols-2"
+            aria-label="Performance summary"
+          >
+            <article className="flex flex-col justify-between gap-2 rounded-xl border border-zinc-200/90 bg-white p-4 shadow-xs">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-medium text-zinc-500">Total Reviews</span>
+                <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-zinc-100 text-zinc-700 ring-1 ring-zinc-200/70">
+                  <ClipboardList className="h-4 w-4" aria-hidden="true" />
+                </span>
+              </div>
+              <span className="font-mono text-2xl font-semibold tracking-tight text-zinc-950">
+                {summary?.total_reviews ?? 0}
+              </span>
+              <span className="text-xs text-zinc-500">Across all review cycles</span>
             </article>
 
-            <article className="stat-card">
-              <span className="stat-label">Average Rating</span>
-              <span className="stat-value">
+            <article className="flex flex-col justify-between gap-2 rounded-xl border border-zinc-200/90 bg-white p-4 shadow-xs">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-medium text-zinc-500">Average Rating</span>
+                <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-amber-50 text-amber-700 ring-1 ring-amber-200/60">
+                  <Award className="h-4 w-4" aria-hidden="true" />
+                </span>
+              </div>
+              <span className="font-mono text-2xl font-semibold tracking-tight text-zinc-950">
                 {summary?.average_rating != null ? `${summary.average_rating} / 5` : "—"}
               </span>
-              <span className="stat-meta">Mean evaluation score</span>
+              <span className="text-xs text-zinc-500">Mean evaluation score</span>
             </article>
           </section>
 
-          <section className="card">
-            <div className="card-header">
+          <section className="overflow-hidden rounded-xl border border-zinc-200/90 bg-white shadow-xs">
+            <div className="flex flex-col gap-3 border-b border-zinc-200/80 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
               <div>
-                <h2 className="card-title">Create Performance Review</h2>
-                <p className="card-subtitle">
-                  Reviews start in draft status until submitted to the employee.
+                <h2 className="text-sm font-semibold tracking-tight text-zinc-950">
+                  Performance Reviews
+                </h2>
+                <p className="mt-0.5 text-xs text-zinc-500">
+                  Filter by status, submit drafts, or remove entries.
                 </p>
               </div>
-            </div>
-            <div className="card-body">
-              <form className="form-stack" onSubmit={handleCreateReview}>
-                {formError && (
-                  <div className="alert alert-error" role="alert">
-                    {formError}
-                  </div>
-                )}
-                {formSuccess && (
-                  <div className="alert alert-success" role="status">
-                    {formSuccess}
-                  </div>
-                )}
-
-                <div className="dashboard-split">
-                  <div className="form-field">
-                    <label className="form-label" htmlFor="review-employee">
-                      Employee
-                    </label>
-                    <select
-                      id="review-employee"
-                      className="form-input"
-                      value={formState.employee}
-                      onChange={(e) =>
-                        setFormState((prev) => ({ ...prev, employee: e.target.value }))
-                      }
-                      required
-                    >
-                      <option value="">Select an employee…</option>
-                      {employees.map((emp) => (
-                        <option key={emp.id} value={emp.id}>
-                          {emp.employee_code} — {emp.name}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div className="form-field">
-                    <label className="form-label" htmlFor="review-period">
-                      Review Period
-                    </label>
-                    <input
-                      id="review-period"
-                      className="form-input"
-                      type="text"
-                      placeholder="e.g. 2026-Q4"
-                      value={formState.review_period}
-                      onChange={(e) =>
-                        setFormState((prev) => ({ ...prev, review_period: e.target.value }))
-                      }
-                      required
-                    />
-                  </div>
-
-                  <div className="form-field">
-                    <label className="form-label" htmlFor="review-date">
-                      Review Date
-                    </label>
-                    <input
-                      id="review-date"
-                      className="form-input"
-                      type="date"
-                      value={formState.review_date}
-                      onChange={(e) =>
-                        setFormState((prev) => ({ ...prev, review_date: e.target.value }))
-                      }
-                      required
-                    />
-                  </div>
-
-                  <div className="form-field">
-                    <label className="form-label" htmlFor="review-rating">
-                      Rating (1–5)
-                    </label>
-                    <input
-                      id="review-rating"
-                      className="form-input"
-                      type="number"
-                      min={1}
-                      max={5}
-                      value={formState.rating}
-                      onChange={(e) =>
-                        setFormState((prev) => ({ ...prev, rating: e.target.value }))
-                      }
-                      required
-                    />
-                  </div>
-                </div>
-
-                <div className="dashboard-split">
-                  <div className="form-field">
-                    <label className="form-label" htmlFor="review-goals">
-                      Goals
-                    </label>
-                    <textarea
-                      id="review-goals"
-                      className="form-input"
-                      rows={3}
-                      value={formState.goals}
-                      onChange={(e) => setFormState((prev) => ({ ...prev, goals: e.target.value }))}
-                    />
-                  </div>
-
-                  <div className="form-field">
-                    <label className="form-label" htmlFor="review-strengths">
-                      Strengths
-                    </label>
-                    <textarea
-                      id="review-strengths"
-                      className="form-input"
-                      rows={3}
-                      value={formState.strengths}
-                      onChange={(e) =>
-                        setFormState((prev) => ({ ...prev, strengths: e.target.value }))
-                      }
-                    />
-                  </div>
-
-                  <div className="form-field">
-                    <label className="form-label" htmlFor="review-improvements">
-                      Areas for Improvement
-                    </label>
-                    <textarea
-                      id="review-improvements"
-                      className="form-input"
-                      rows={3}
-                      value={formState.areas_for_improvement}
-                      onChange={(e) =>
-                        setFormState((prev) => ({
-                          ...prev,
-                          areas_for_improvement: e.target.value,
-                        }))
-                      }
-                    />
-                  </div>
-
-                  <div className="form-field">
-                    <label className="form-label" htmlFor="review-comments">
-                      Comments
-                    </label>
-                    <textarea
-                      id="review-comments"
-                      className="form-input"
-                      rows={3}
-                      value={formState.comments}
-                      onChange={(e) =>
-                        setFormState((prev) => ({ ...prev, comments: e.target.value }))
-                      }
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <button type="submit" className="btn btn-primary" disabled={creating}>
-                    {creating ? "Creating…" : "Create Draft Review"}
-                  </button>
-                </div>
-              </form>
-            </div>
-          </section>
-
-          <section className="card">
-            <div className="card-header">
-              <div>
-                <h2 className="card-title">Performance Reviews</h2>
-                <p className="card-subtitle">Filter by status, submit drafts, or remove entries.</p>
-              </div>
-              <div className="btn-group">
-                <label className="form-label" htmlFor="review-status-filter">
+              <div className="flex items-center gap-2">
+                <label className="text-xs font-medium text-zinc-600" htmlFor="review-status-filter">
                   Status
                 </label>
                 <select
                   id="review-status-filter"
-                  className="form-input"
-                  style={{ width: "auto" }}
+                  className="form-input w-40"
                   value={statusFilter}
                   onChange={(e) => setStatusFilter(e.target.value)}
                 >
@@ -541,15 +451,23 @@ export default function PerformancePage() {
             </div>
 
             {(rowActionError || rowActionMessage) && (
-              <div className="card-body" style={{ paddingBottom: 0 }}>
+              <div className="border-b border-zinc-100 px-5 py-3">
                 {rowActionError && (
-                  <div className="alert alert-error" role="alert">
-                    {rowActionError}
+                  <div
+                    className="flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-700"
+                    role="alert"
+                  >
+                    <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    <span>{rowActionError}</span>
                   </div>
                 )}
                 {rowActionMessage && (
-                  <div className="alert alert-success" role="status">
-                    {rowActionMessage}
+                  <div
+                    className="flex items-center gap-2 rounded-lg border border-teal-200 bg-teal-50 px-3 py-2 text-xs font-medium text-teal-800"
+                    role="status"
+                  >
+                    <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    <span>{rowActionMessage}</span>
                   </div>
                 )}
               </div>
@@ -560,74 +478,310 @@ export default function PerformancePage() {
               error={reviewsError}
               isEmpty={reviews.length === 0}
               emptyTitle="No reviews found"
-              emptyMessage="Create a performance review above or clear the status filter."
+              emptyMessage="Click Create Review or clear the status filter."
               onRetry={() => loadReviews(statusFilter)}
             >
-              <div className="table-wrap">
-                <table className="ems-table">
-                  <thead>
-                    <tr>
-                      <th>Employee</th>
-                      <th>Period</th>
-                      <th>Date</th>
-                      <th>Rating</th>
-                      <th>Status</th>
-                      <th>Reviewer</th>
-                      <th>Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {reviews.map((review) => {
-                      const isBusy = rowBusyId === review.id;
-                      return (
-                        <tr key={review.id}>
-                          <td>
-                            <div style={{ fontWeight: 600 }}>{review.employee_name}</div>
-                            <div className="font-mono" style={{ fontSize: 12, color: "var(--ink-muted)" }}>
-                              {review.employee_code}
+              <table className="block w-full text-left text-[13px] md:table">
+                <thead className="hidden border-b border-zinc-200/80 bg-zinc-50/80 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 md:table-header-group">
+                  <tr>
+                    <th className="px-5 py-3">Employee</th>
+                    <th className="px-5 py-3">Period</th>
+                    <th className="px-5 py-3">Date</th>
+                    <th className="px-5 py-3">Rating</th>
+                    <th className="px-5 py-3">Status</th>
+                    <th className="px-5 py-3">Reviewer</th>
+                    <th className="px-5 py-3 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="block divide-y divide-zinc-200 md:table-row-group md:divide-zinc-100">
+                  {reviews.map((review) => {
+                    const isBusy = rowBusyId === review.id;
+                    return (
+                      <tr
+                        key={review.id}
+                        className="block space-y-2 p-4 transition-colors hover:bg-zinc-50/70 md:table-row md:space-y-0 md:p-0"
+                      >
+                        <td className="block pb-1 md:table-cell md:px-5 md:py-3">
+                          <div className="flex items-center gap-2.5">
+                            <Avatar name={review.employee_name} size="sm" />
+                            <div className="min-w-0">
+                              <div className="font-semibold text-zinc-950">
+                                {review.employee_name}
+                              </div>
+                              <div className="font-mono text-xs text-zinc-500">
+                                {review.employee_code}
+                              </div>
                             </div>
-                          </td>
-                          <td>{review.review_period}</td>
-                          <td className="font-mono">{review.review_date}</td>
-                          <td className="font-mono">{review.rating} / 5</td>
-                          <td>
-                            <span
-                              className={`badge ${REVIEW_BADGE_CLASS[review.status] ?? "badge-neutral"}`}
-                            >
-                              {review.status}
-                            </span>
-                          </td>
-                          <td>{review.reviewer_email || "—"}</td>
-                          <td>
-                            <div className="btn-group">
-                              {review.status === "draft" && (
-                                <button
-                                  type="button"
-                                  className="btn btn-primary btn-sm"
-                                  disabled={isBusy}
-                                  onClick={() => handleSubmitReview(review.id)}
-                                >
-                                  {isBusy ? "Submitting…" : "Submit to Employee"}
-                                </button>
-                              )}
+                          </div>
+                        </td>
+                        <td className="flex items-center justify-between gap-3 py-0.5 text-zinc-700 md:table-cell md:px-5 md:py-3">
+                          <span className="text-[11px] font-medium uppercase tracking-wider text-zinc-400 md:hidden">
+                            Period
+                          </span>
+                          <span>{review.review_period}</span>
+                        </td>
+                        <td className="flex items-center justify-between gap-3 py-0.5 font-mono text-xs text-zinc-600 md:table-cell md:px-5 md:py-3">
+                          <span className="font-sans text-[11px] font-medium uppercase tracking-wider text-zinc-400 md:hidden">
+                            Date
+                          </span>
+                          <span>{review.review_date}</span>
+                        </td>
+                        <td className="flex items-center justify-between gap-3 py-0.5 md:table-cell md:px-5 md:py-3">
+                          <span className="text-[11px] font-medium uppercase tracking-wider text-zinc-400 md:hidden">
+                            Rating
+                          </span>
+                          <RatingStars rating={review.rating} />
+                        </td>
+                        <td className="flex items-center justify-between gap-3 py-0.5 md:table-cell md:px-5 md:py-3">
+                          <span className="text-[11px] font-medium uppercase tracking-wider text-zinc-400 md:hidden">
+                            Status
+                          </span>
+                          <span
+                            className={`inline-flex items-center rounded-md px-2 py-0.5 text-[11px] font-semibold capitalize ring-1 ring-inset ${
+                              REVIEW_BADGE_CLASS[review.status] ??
+                              "bg-zinc-100 text-zinc-700 ring-zinc-200/70"
+                            }`}
+                          >
+                            {review.status}
+                          </span>
+                        </td>
+                        <td className="flex items-center justify-between gap-3 py-0.5 text-zinc-600 md:table-cell md:px-5 md:py-3">
+                          <span className="text-[11px] font-medium uppercase tracking-wider text-zinc-400 md:hidden">
+                            Reviewer
+                          </span>
+                          <span>{review.reviewer_email || "—"}</span>
+                        </td>
+                        <td className="flex items-center justify-end gap-2 border-t border-zinc-100 pt-2.5 md:table-cell md:border-t-0 md:px-5 md:py-3 md:text-right">
+                          <div className="inline-flex items-center gap-1.5">
+                            {review.status === "draft" && (
                               <button
                                 type="button"
-                                className="btn btn-danger btn-sm"
-                                disabled={isBusy}
-                                onClick={() => handleDeleteReview(review.id)}
+                                disabled={isBusy || deleting}
+                                onClick={() => handleSubmitReview(review.id)}
+                                className="inline-flex items-center gap-1 rounded-lg bg-teal-700 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-teal-800 disabled:opacity-55"
                               >
-                                Delete
+                                <Send className="h-3 w-3" aria-hidden="true" />
+                                <span>{isBusy ? "Submitting…" : "Submit to Employee"}</span>
                               </button>
-                            </div>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
+                            )}
+                            <button
+                              type="button"
+                              disabled={isBusy || deleting}
+                              onClick={() => setDeleteTarget(review)}
+                              className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-2.5 py-1.5 text-xs font-medium text-red-700 hover:bg-red-100 disabled:opacity-55"
+                            >
+                              <Trash2 className="h-3 w-3" aria-hidden="true" />
+                              <span>Delete</span>
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
             </DataState>
           </section>
+
+          <SlideOverDrawer
+            open={drawerOpen}
+            onClose={() => {
+              if (!creating) setDrawerOpen(false);
+            }}
+            title="Create Performance Review"
+            subtitle="Reviews start in draft status until submitted to the employee."
+          >
+            <form className="space-y-4" onSubmit={handleCreateReview}>
+              {formError && (
+                <div
+                  className="flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2.5 text-xs font-medium text-red-700"
+                  role="alert"
+                >
+                  <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>{formError}</span>
+                </div>
+              )}
+
+              <div className="space-y-1">
+                <label className="block text-xs font-medium text-zinc-700" htmlFor="review-employee">
+                  Employee
+                </label>
+                <select
+                  id="review-employee"
+                  className="form-input"
+                  value={formState.employee}
+                  onChange={(e) => setFormState((prev) => ({ ...prev, employee: e.target.value }))}
+                  required
+                  disabled={creating}
+                >
+                  <option value="">Select an employee…</option>
+                  {employees.map((emp) => (
+                    <option key={emp.id} value={emp.id}>
+                      {emp.employee_code} — {emp.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+                <div className="space-y-1">
+                  <label className="block text-xs font-medium text-zinc-700" htmlFor="review-period">
+                    Review Period
+                  </label>
+                  <input
+                    id="review-period"
+                    className="form-input"
+                    type="text"
+                    placeholder="e.g. 2026-Q4"
+                    value={formState.review_period}
+                    onChange={(e) =>
+                      setFormState((prev) => ({ ...prev, review_period: e.target.value }))
+                    }
+                    required
+                    disabled={creating}
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <label className="block text-xs font-medium text-zinc-700" htmlFor="review-date">
+                    Review Date
+                  </label>
+                  <input
+                    id="review-date"
+                    className="form-input"
+                    type="date"
+                    value={formState.review_date}
+                    onChange={(e) =>
+                      setFormState((prev) => ({ ...prev, review_date: e.target.value }))
+                    }
+                    required
+                    disabled={creating}
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-1">
+                <label className="block text-xs font-medium text-zinc-700" htmlFor="review-rating">
+                  Rating (1–5)
+                </label>
+                <input
+                  id="review-rating"
+                  className="form-input font-mono"
+                  type="number"
+                  min={1}
+                  max={5}
+                  value={formState.rating}
+                  onChange={(e) => setFormState((prev) => ({ ...prev, rating: e.target.value }))}
+                  required
+                  disabled={creating}
+                />
+              </div>
+
+              <div className="space-y-1">
+                <label className="block text-xs font-medium text-zinc-700" htmlFor="review-goals">
+                  Goals
+                </label>
+                <textarea
+                  id="review-goals"
+                  className="form-input"
+                  rows={2}
+                  value={formState.goals}
+                  onChange={(e) => setFormState((prev) => ({ ...prev, goals: e.target.value }))}
+                  disabled={creating}
+                />
+              </div>
+
+              <div className="space-y-1">
+                <label
+                  className="block text-xs font-medium text-zinc-700"
+                  htmlFor="review-strengths"
+                >
+                  Strengths
+                </label>
+                <textarea
+                  id="review-strengths"
+                  className="form-input"
+                  rows={2}
+                  value={formState.strengths}
+                  onChange={(e) =>
+                    setFormState((prev) => ({ ...prev, strengths: e.target.value }))
+                  }
+                  disabled={creating}
+                />
+              </div>
+
+              <div className="space-y-1">
+                <label
+                  className="block text-xs font-medium text-zinc-700"
+                  htmlFor="review-improvements"
+                >
+                  Areas for Improvement
+                </label>
+                <textarea
+                  id="review-improvements"
+                  className="form-input"
+                  rows={2}
+                  value={formState.areas_for_improvement}
+                  onChange={(e) =>
+                    setFormState((prev) => ({
+                      ...prev,
+                      areas_for_improvement: e.target.value,
+                    }))
+                  }
+                  disabled={creating}
+                />
+              </div>
+
+              <div className="space-y-1">
+                <label className="block text-xs font-medium text-zinc-700" htmlFor="review-comments">
+                  Comments
+                </label>
+                <textarea
+                  id="review-comments"
+                  className="form-input"
+                  rows={2}
+                  value={formState.comments}
+                  onChange={(e) => setFormState((prev) => ({ ...prev, comments: e.target.value }))}
+                  disabled={creating}
+                />
+              </div>
+
+              <div className="flex items-center justify-end gap-2 border-t border-zinc-200 pt-4">
+                <button
+                  type="button"
+                  onClick={() => setDrawerOpen(false)}
+                  disabled={creating}
+                  className="rounded-lg border border-zinc-300 bg-white px-3.5 py-2 text-xs font-medium text-zinc-700 hover:bg-zinc-50 disabled:opacity-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={creating}
+                  className="rounded-lg bg-teal-700 px-3.5 py-2 text-xs font-semibold text-white hover:bg-teal-800 disabled:opacity-55"
+                >
+                  {creating ? "Creating…" : "Create Draft Review"}
+                </button>
+              </div>
+            </form>
+          </SlideOverDrawer>
+
+          <ConfirmDialog
+            open={Boolean(deleteTarget)}
+            danger
+            loading={deleting}
+            title="Delete performance review?"
+            description={
+              deleteTarget
+                ? `This will permanently delete the ${deleteTarget.review_period} performance review for ${deleteTarget.employee_name}.`
+                : ""
+            }
+            confirmLabel="Confirm Delete"
+            onClose={() => {
+              if (!deleting) setDeleteTarget(null);
+            }}
+            onConfirm={handleConfirmDeleteReview}
+          />
         </div>
       )}
     </DashboardLayout>

@@ -1,49 +1,39 @@
 import { useCallback, useEffect, useState } from "react";
+import {
+  AlertCircle,
+  CheckCircle2,
+  Download,
+  Lock,
+  Play,
+  Plus,
+  RefreshCw,
+  Trash2,
+  Wallet,
+} from "lucide-react";
 import DataState from "../components/DataState";
+import Avatar from "../components/ui/Avatar";
+import ConfirmDialog from "../components/ui/ConfirmDialog";
+import SlideOverDrawer from "../components/ui/SlideOverDrawer";
+import { useToast } from "../components/ui/useToast";
 import { useAuth } from "../hooks/useAuth";
 import DashboardLayout from "../layouts/DashboardLayout";
 import api from "../services/api";
+import { extractApiError, unwrapRows } from "../utils/apiHelpers";
 import { downloadBlob } from "../utils/download";
+import { formatMoney } from "../utils/formatters";
 
 const PERIOD_BADGE_CLASS = {
-  draft: "badge-neutral",
-  processing: "badge-warning",
-  processed: "badge-accent",
-  paid: "badge-success",
+  draft: "bg-zinc-100 text-zinc-700 ring-zinc-200/70",
+  processing: "bg-amber-50 text-amber-700 ring-amber-200/70",
+  processed: "bg-teal-50 text-teal-700 ring-teal-200/70",
+  paid: "bg-emerald-50 text-emerald-700 ring-emerald-200/70",
 };
-
-function unwrapRows(data) {
-  return Array.isArray(data) ? data : (data?.results ?? []);
-}
-
-function formatMoney(val) {
-  const num = Number(val ?? 0);
-  if (Number.isNaN(num)) return val ?? "0.00";
-  return num.toLocaleString(undefined, {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  });
-}
 
 function formatPeriodMonth(year, month) {
   if (!year || !month) return "—";
   const dt = new Date(year, month - 1, 1);
   if (Number.isNaN(dt.getTime())) return `${year}-${String(month).padStart(2, "0")}`;
   return dt.toLocaleDateString(undefined, { month: "long", year: "numeric" });
-}
-
-function extractApiError(err, fallback) {
-  const data = err?.response?.data;
-  if (!data) return fallback;
-  if (typeof data.detail === "string") return data.detail;
-  if (typeof data === "string") return data;
-  if (typeof data === "object") {
-    const firstKey = Object.keys(data)[0];
-    const val = data[firstKey];
-    if (Array.isArray(val) && val.length > 0) return `${firstKey}: ${val[0]}`;
-    if (typeof val === "string") return val;
-  }
-  return fallback;
 }
 
 function getDefaultPeriodFields() {
@@ -62,6 +52,7 @@ function getDefaultPeriodFields() {
 
 export default function PayrollPage() {
   const { role } = useAuth();
+  const toast = useToast();
   const isAdminOrHr = role === "admin" || role === "hr";
   const isAdmin = role === "admin";
 
@@ -80,16 +71,18 @@ export default function PayrollPage() {
   const [linesError, setLinesError] = useState(null);
   const [selectedPeriodId, setSelectedPeriodId] = useState("");
 
-  // Create draft period form state
+  // Create draft period drawer
+  const [drawerOpen, setDrawerOpen] = useState(false);
   const [formState, setFormState] = useState(getDefaultPeriodFields);
   const [creating, setCreating] = useState(false);
   const [formError, setFormError] = useState(null);
-  const [formSuccess, setFormSuccess] = useState(null);
 
-  // Action feedback & downloading
+  // Action feedback, ConfirmDialog delete & downloading
   const [busyPeriodId, setBusyPeriodId] = useState(null);
   const [periodActionMessage, setPeriodActionMessage] = useState(null);
   const [periodActionError, setPeriodActionError] = useState(null);
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [deleting, setDeleting] = useState(false);
   const [downloadingId, setDownloadingId] = useState(null);
   const [downloadError, setDownloadError] = useState(null);
 
@@ -152,8 +145,11 @@ export default function PayrollPage() {
     setDownloadError(null);
     try {
       await downloadBlob(`/payroll/${payrollId}/slip/`, `payslip-${payrollId}.pdf`);
+      toast.success(`Downloaded payslip-${payrollId}.pdf.`);
     } catch (err) {
-      setDownloadError(extractApiError(err, "Unable to download payslip PDF."));
+      const msg = extractApiError(err, "Unable to download payslip PDF.");
+      setDownloadError(msg);
+      toast.error(msg);
     } finally {
       setDownloadingId(null);
     }
@@ -163,7 +159,7 @@ export default function PayrollPage() {
     e.preventDefault();
     setCreating(true);
     setFormError(null);
-    setFormSuccess(null);
+    setPeriodActionMessage(null);
     try {
       await api.post("/payroll/periods/", {
         month: Number(formState.month),
@@ -171,7 +167,9 @@ export default function PayrollPage() {
         start_date: formState.start_date,
         end_date: formState.end_date,
       });
-      setFormSuccess("Draft payroll period created.");
+      setPeriodActionMessage("Draft payroll period created.");
+      toast.success("Draft payroll period created.");
+      setDrawerOpen(false);
       await loadPeriods();
     } catch (err) {
       setFormError(extractApiError(err, "Unable to create payroll period."));
@@ -185,22 +183,42 @@ export default function PayrollPage() {
     setPeriodActionError(null);
     setPeriodActionMessage(null);
     try {
-      if (action === "delete") {
-        await api.delete(`/payroll/periods/${period.id}/`);
-        if (String(selectedPeriodId) === String(period.id)) {
-          setSelectedPeriodId("");
-        }
-      } else {
-        await api.post(`/payroll/periods/${period.id}/${action}/`);
-      }
+      await api.post(`/payroll/periods/${period.id}/${action}/`);
       setPeriodActionMessage(successText);
+      toast.success(successText);
       await Promise.all([loadPeriods(), loadLines(selectedPeriodId)]);
     } catch (err) {
-      setPeriodActionError(
-        extractApiError(err, `Unable to ${action.replace("-", " ")} payroll period.`)
-      );
+      const msg = extractApiError(err, `Unable to ${action.replace("-", " ")} payroll period.`);
+      setPeriodActionError(msg);
+      toast.error(msg);
     } finally {
       setBusyPeriodId(null);
+    }
+  }
+
+  async function handleConfirmDeletePeriod() {
+    if (!deleteTarget) return;
+    setDeleting(true);
+    setPeriodActionError(null);
+    setPeriodActionMessage(null);
+    const label = formatPeriodMonth(deleteTarget.year, deleteTarget.month);
+    try {
+      await api.delete(`/payroll/periods/${deleteTarget.id}/`);
+      if (String(selectedPeriodId) === String(deleteTarget.id)) {
+        setSelectedPeriodId("");
+      }
+      const msg = `Deleted draft period ${label}.`;
+      setPeriodActionMessage(msg);
+      toast.success(msg);
+      setDeleteTarget(null);
+      await Promise.all([loadPeriods(), loadLines(selectedPeriodId)]);
+    } catch (err) {
+      const msg = extractApiError(err, "Unable to delete payroll period.");
+      setPeriodActionError(msg);
+      toast.error(msg);
+      setDeleteTarget(null);
+    } finally {
+      setDeleting(false);
     }
   }
 
@@ -224,29 +242,59 @@ export default function PayrollPage() {
           : "View your finalized payroll history and download PDF payslips."
       }
       actions={
-        <button
-          type="button"
-          className="btn btn-secondary btn-sm"
-          onClick={handleRefreshAll}
-          disabled={isAdminOrHr ? periodsLoading || linesLoading : myLoading}
-        >
-          Refresh
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={handleRefreshAll}
+            disabled={isAdminOrHr ? periodsLoading || linesLoading : myLoading}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 disabled:opacity-55"
+          >
+            <RefreshCw
+              className={`h-3.5 w-3.5 ${
+                (isAdminOrHr ? periodsLoading || linesLoading : myLoading) ? "animate-spin" : ""
+              }`}
+              aria-hidden="true"
+            />
+            <span className="hidden sm:inline">Refresh</span>
+          </button>
+          {isAdminOrHr && (
+            <button
+              type="button"
+              onClick={() => {
+                setFormError(null);
+                setDrawerOpen(true);
+              }}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-teal-700 px-3 py-1.5 text-xs font-semibold text-white shadow-xs hover:bg-teal-800"
+            >
+              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Create Draft Period</span>
+            </button>
+          )}
+        </div>
       }
     >
       {!isAdminOrHr ? (
-        <section className="card">
-          <div className="card-header">
+        <section className="overflow-hidden rounded-xl border border-zinc-200/90 bg-white shadow-xs">
+          <div className="flex items-start gap-3 border-b border-zinc-200/80 px-5 py-4">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-teal-50 text-teal-700 ring-1 ring-teal-200/70">
+              <Wallet className="h-4 w-4" aria-hidden="true" />
+            </div>
             <div>
-              <h2 className="card-title">My Finalized Payroll History</h2>
-              <p className="card-subtitle">Processed and paid salary statements.</p>
+              <h2 className="text-sm font-semibold tracking-tight text-zinc-950">
+                My Finalized Payroll History
+              </h2>
+              <p className="mt-0.5 text-xs text-zinc-500">Processed and paid salary statements.</p>
             </div>
           </div>
 
           {downloadError && (
-            <div className="card-body" style={{ paddingBottom: 0 }}>
-              <div className="alert alert-error" role="alert">
-                {downloadError}
+            <div className="border-b border-zinc-100 px-5 py-3">
+              <div
+                className="flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-700"
+                role="alert"
+              >
+                <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>{downloadError}</span>
               </div>
             </div>
           )}
@@ -259,178 +307,128 @@ export default function PayrollPage() {
             emptyMessage="Your payslips will appear here once a payroll period is processed."
             onRetry={loadMyPayroll}
           >
-            <div className="table-wrap">
-              <table className="ems-table">
-                <thead>
-                  <tr>
-                    <th>Period</th>
-                    <th>Status</th>
-                    <th>Gross Salary</th>
-                    <th>Deductions</th>
-                    <th>Net Salary</th>
-                    <th>Payslip</th>
+            <table className="block w-full text-left text-[13px] md:table">
+              <thead className="hidden border-b border-zinc-200/80 bg-zinc-50/80 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 md:table-header-group">
+                <tr>
+                  <th className="px-5 py-3">Period</th>
+                  <th className="px-5 py-3">Status</th>
+                  <th className="px-5 py-3">Gross Salary</th>
+                  <th className="px-5 py-3">Deductions</th>
+                  <th className="px-5 py-3">Net Salary</th>
+                  <th className="px-5 py-3 text-right">Payslip</th>
+                </tr>
+              </thead>
+              <tbody className="block divide-y divide-zinc-200 md:table-row-group md:divide-zinc-100">
+                {myPayrolls.map((row) => (
+                  <tr
+                    key={row.id}
+                    className="block space-y-2 p-4 transition-colors hover:bg-zinc-50/70 md:table-row md:space-y-0 md:p-0"
+                  >
+                    <td className="flex items-center justify-between gap-3 py-0.5 font-semibold text-zinc-950 md:table-cell md:px-5 md:py-3">
+                      <span className="text-[11px] font-medium uppercase tracking-wider text-zinc-400 md:hidden">
+                        Period
+                      </span>
+                      <span>
+                        {row.period_label ?? formatPeriodMonth(row.period_year, row.period_month)}
+                      </span>
+                    </td>
+                    <td className="flex items-center justify-between gap-3 py-0.5 md:table-cell md:px-5 md:py-3">
+                      <span className="text-[11px] font-medium uppercase tracking-wider text-zinc-400 md:hidden">
+                        Status
+                      </span>
+                      <span
+                        className={`inline-flex items-center rounded-md px-2 py-0.5 text-[11px] font-semibold capitalize ring-1 ring-inset ${
+                          PERIOD_BADGE_CLASS[row.period_status] ??
+                          "bg-zinc-100 text-zinc-700 ring-zinc-200/70"
+                        }`}
+                      >
+                        {row.period_status}
+                      </span>
+                    </td>
+                    <td className="flex items-center justify-between gap-3 py-0.5 font-mono text-zinc-700 md:table-cell md:px-5 md:py-3">
+                      <span className="font-sans text-[11px] font-medium uppercase tracking-wider text-zinc-400 md:hidden">
+                        Gross
+                      </span>
+                      <span>${formatMoney(row.gross_salary)}</span>
+                    </td>
+                    <td className="flex items-center justify-between gap-3 py-0.5 font-mono text-zinc-700 md:table-cell md:px-5 md:py-3">
+                      <span className="font-sans text-[11px] font-medium uppercase tracking-wider text-zinc-400 md:hidden">
+                        Deductions
+                      </span>
+                      <span>${formatMoney(row.total_deductions)}</span>
+                    </td>
+                    <td className="flex items-center justify-between gap-3 py-0.5 font-mono font-semibold text-teal-800 md:table-cell md:px-5 md:py-3">
+                      <span className="font-sans text-[11px] font-medium uppercase tracking-wider text-zinc-400 md:hidden">
+                        Net Salary
+                      </span>
+                      <span>${formatMoney(row.net_salary)}</span>
+                    </td>
+                    <td className="flex items-center justify-end border-t border-zinc-100 pt-2.5 md:table-cell md:border-t-0 md:px-5 md:py-3 md:text-right">
+                      <button
+                        type="button"
+                        disabled={downloadingId === row.id}
+                        onClick={() => handleDownloadPayslip(row.id)}
+                        className="inline-flex items-center gap-1.5 rounded-lg bg-zinc-950 px-3 py-1.5 text-xs font-semibold text-white hover:bg-zinc-800 disabled:opacity-55"
+                      >
+                        <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>{downloadingId === row.id ? "Downloading…" : "Download PDF"}</span>
+                      </button>
+                    </td>
                   </tr>
-                </thead>
-                <tbody>
-                  {myPayrolls.map((row) => (
-                    <tr key={row.id}>
-                      <td style={{ fontWeight: 600 }}>{row.period_label}</td>
-                      <td>
-                        <span
-                          className={`badge ${PERIOD_BADGE_CLASS[row.period_status] ?? "badge-neutral"}`}
-                        >
-                          {row.period_status}
-                        </span>
-                      </td>
-                      <td className="font-mono">${formatMoney(row.gross_salary)}</td>
-                      <td className="font-mono">${formatMoney(row.total_deductions)}</td>
-                      <td className="font-mono" style={{ fontWeight: 600 }}>
-                        ${formatMoney(row.net_salary)}
-                      </td>
-                      <td>
-                        <button
-                          type="button"
-                          className="btn btn-primary btn-sm"
-                          disabled={downloadingId === row.id}
-                          onClick={() => handleDownloadPayslip(row.id)}
-                        >
-                          {downloadingId === row.id ? "Downloading…" : "Download PDF"}
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                ))}
+              </tbody>
+            </table>
           </DataState>
         </section>
       ) : (
-        <div className="dashboard-stack">
-          <section className="card">
-            <div className="card-header">
-              <div>
-                <h2 className="card-title">Create Draft Payroll Period</h2>
-                <p className="card-subtitle">
-                  Open a new monthly payroll cycle before generating employee payroll lines.
-                </p>
-              </div>
-            </div>
-            <div className="card-body">
-              <form className="form-stack" onSubmit={handleCreatePeriod}>
-                {formError && (
-                  <div className="alert alert-error" role="alert">
-                    {formError}
-                  </div>
-                )}
-                {formSuccess && (
-                  <div className="alert alert-success" role="status">
-                    {formSuccess}
-                  </div>
-                )}
-
-                <div className="dashboard-split">
-                  <div className="form-field">
-                    <label className="form-label" htmlFor="period-month">
-                      Month (1–12)
-                    </label>
-                    <input
-                      id="period-month"
-                      className="form-input"
-                      type="number"
-                      min={1}
-                      max={12}
-                      value={formState.month}
-                      onChange={(e) => setFormState((prev) => ({ ...prev, month: e.target.value }))}
-                      required
-                    />
-                  </div>
-
-                  <div className="form-field">
-                    <label className="form-label" htmlFor="period-year">
-                      Year
-                    </label>
-                    <input
-                      id="period-year"
-                      className="form-input"
-                      type="number"
-                      min={1900}
-                      max={9999}
-                      value={formState.year}
-                      onChange={(e) => setFormState((prev) => ({ ...prev, year: e.target.value }))}
-                      required
-                    />
-                  </div>
-
-                  <div className="form-field">
-                    <label className="form-label" htmlFor="period-start-date">
-                      Start Date
-                    </label>
-                    <input
-                      id="period-start-date"
-                      className="form-input"
-                      type="date"
-                      value={formState.start_date}
-                      onChange={(e) =>
-                        setFormState((prev) => ({ ...prev, start_date: e.target.value }))
-                      }
-                      required
-                    />
-                  </div>
-
-                  <div className="form-field">
-                    <label className="form-label" htmlFor="period-end-date">
-                      End Date
-                    </label>
-                    <input
-                      id="period-end-date"
-                      className="form-input"
-                      type="date"
-                      value={formState.end_date}
-                      onChange={(e) =>
-                        setFormState((prev) => ({ ...prev, end_date: e.target.value }))
-                      }
-                      required
-                    />
-                  </div>
+        <div className="space-y-6">
+          <section className="overflow-hidden rounded-xl border border-zinc-200/90 bg-white shadow-xs">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-200/80 px-5 py-4">
+              <div className="flex items-start gap-3">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-teal-50 text-teal-700 ring-1 ring-teal-200/70">
+                  <Wallet className="h-4 w-4" aria-hidden="true" />
                 </div>
-
                 <div>
-                  <button type="submit" className="btn btn-primary" disabled={creating}>
-                    {creating ? "Creating…" : "Create Draft Period"}
-                  </button>
+                  <h2 className="text-sm font-semibold tracking-tight text-zinc-950">
+                    Payroll Periods
+                  </h2>
+                  <p className="mt-0.5 text-xs text-zinc-500">
+                    Batch workflow: Draft → Processing → Processed → Paid.
+                  </p>
                 </div>
-              </form>
-            </div>
-          </section>
-
-          <section className="card">
-            <div className="card-header">
-              <div>
-                <h2 className="card-title">Payroll Periods</h2>
-                <p className="card-subtitle">
-                  Batch workflow: Draft → Processing → Processed → Paid.
-                </p>
               </div>
               <button
                 type="button"
-                className="btn btn-secondary btn-sm"
                 onClick={loadPeriods}
                 disabled={periodsLoading}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 disabled:opacity-55"
               >
-                Reload Periods
+                <RefreshCw
+                  className={`h-3.5 w-3.5 ${periodsLoading ? "animate-spin" : ""}`}
+                  aria-hidden="true"
+                />
+                <span>Reload Periods</span>
               </button>
             </div>
 
             {(periodActionError || periodActionMessage) && (
-              <div className="card-body" style={{ paddingBottom: 0 }}>
+              <div className="border-b border-zinc-100 px-5 py-3">
                 {periodActionError && (
-                  <div className="alert alert-error" role="alert">
-                    {periodActionError}
+                  <div
+                    className="flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-700"
+                    role="alert"
+                  >
+                    <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    <span>{periodActionError}</span>
                   </div>
                 )}
                 {periodActionMessage && (
-                  <div className="alert alert-success" role="status">
-                    {periodActionMessage}
+                  <div
+                    className="flex items-center gap-2 rounded-lg border border-teal-200 bg-teal-50 px-3 py-2 text-xs font-medium text-teal-800"
+                    role="status"
+                  >
+                    <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    <span>{periodActionMessage}</span>
                   </div>
                 )}
               </div>
@@ -441,157 +439,189 @@ export default function PayrollPage() {
               error={periodsError}
               isEmpty={periods.length === 0}
               emptyTitle="No payroll periods"
-              emptyMessage="Create a draft payroll period above to begin."
+              emptyMessage="Click Create Draft Period to open a new payroll cycle."
               onRetry={loadPeriods}
             >
-              <div className="table-wrap">
-                <table className="ems-table">
-                  <thead>
-                    <tr>
-                      <th>Period</th>
-                      <th>Date Range</th>
-                      <th>Status</th>
-                      <th>Lines</th>
-                      <th>Processed By</th>
-                      <th>Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {periods.map((period) => {
-                      const isBusy = busyPeriodId === period.id;
-                      const label = formatPeriodMonth(period.year, period.month);
-                      const isSelected = String(selectedPeriodId) === String(period.id);
+              <table className="block w-full text-left text-[13px] md:table">
+                <thead className="hidden border-b border-zinc-200/80 bg-zinc-50/80 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 md:table-header-group">
+                  <tr>
+                    <th className="px-5 py-3">Period</th>
+                    <th className="px-5 py-3">Date Range</th>
+                    <th className="px-5 py-3">Status</th>
+                    <th className="px-5 py-3">Lines</th>
+                    <th className="px-5 py-3">Processed By</th>
+                    <th className="px-5 py-3 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="block divide-y divide-zinc-200 md:table-row-group md:divide-zinc-100">
+                  {periods.map((period) => {
+                    const isBusy = busyPeriodId === period.id;
+                    const label = formatPeriodMonth(period.year, period.month);
+                    const isSelected = String(selectedPeriodId) === String(period.id);
 
-                      return (
-                        <tr key={period.id}>
-                          <td style={{ fontWeight: 600 }}>{label}</td>
-                          <td className="font-mono">
+                    return (
+                      <tr
+                        key={period.id}
+                        className="block space-y-2 p-4 transition-colors hover:bg-zinc-50/70 md:table-row md:space-y-0 md:p-0"
+                      >
+                        <td className="flex items-center justify-between gap-3 py-0.5 font-semibold text-zinc-950 md:table-cell md:px-5 md:py-3">
+                          <span className="text-[11px] font-medium uppercase tracking-wider text-zinc-400 md:hidden">
+                            Period
+                          </span>
+                          <span>{label}</span>
+                        </td>
+                        <td className="flex items-center justify-between gap-3 py-0.5 font-mono text-xs text-zinc-700 md:table-cell md:px-5 md:py-3">
+                          <span className="font-sans text-[11px] font-medium uppercase tracking-wider text-zinc-400 md:hidden">
+                            Date Range
+                          </span>
+                          <span>
                             {period.start_date} → {period.end_date}
-                          </td>
-                          <td>
-                            <span
-                              className={`badge ${PERIOD_BADGE_CLASS[period.status] ?? "badge-neutral"}`}
-                            >
-                              {period.status}
-                            </span>
-                          </td>
-                          <td className="font-mono">{period.payroll_count ?? 0}</td>
-                          <td>{period.processed_by_email || "—"}</td>
-                          <td>
-                            <div className="btn-group">
-                              {(period.status === "draft" || period.status === "processing") && (
-                                <button
-                                  type="button"
-                                  className="btn btn-primary btn-sm"
-                                  disabled={isBusy}
-                                  onClick={() =>
-                                    handlePeriodAction(
-                                      period,
-                                      "generate",
-                                      `Generated payroll lines for ${label}.`
-                                    )
-                                  }
-                                >
-                                  {isBusy ? "Working…" : "Generate"}
-                                </button>
-                              )}
-
-                              {period.status === "processing" && (
-                                <button
-                                  type="button"
-                                  className="btn btn-secondary btn-sm"
-                                  disabled={isBusy}
-                                  onClick={() =>
-                                    handlePeriodAction(
-                                      period,
-                                      "process",
-                                      `Processed and locked ${label}.`
-                                    )
-                                  }
-                                >
-                                  {isBusy ? "Working…" : "Process & Lock"}
-                                </button>
-                              )}
-
-                              {period.status === "processed" && (
-                                <button
-                                  type="button"
-                                  className="btn btn-primary btn-sm"
-                                  disabled={isBusy}
-                                  onClick={() =>
-                                    handlePeriodAction(
-                                      period,
-                                      "mark-paid",
-                                      `Marked ${label} as paid.`
-                                    )
-                                  }
-                                >
-                                  {isBusy ? "Working…" : "Mark Paid"}
-                                </button>
-                              )}
-
-                              {period.status === "draft" && isAdmin && (
-                                <button
-                                  type="button"
-                                  className="btn btn-danger btn-sm"
-                                  disabled={isBusy}
-                                  onClick={() =>
-                                    handlePeriodAction(
-                                      period,
-                                      "delete",
-                                      `Deleted draft period ${label}.`
-                                    )
-                                  }
-                                >
-                                  Delete
-                                </button>
-                              )}
-
+                          </span>
+                        </td>
+                        <td className="flex items-center justify-between gap-3 py-0.5 md:table-cell md:px-5 md:py-3">
+                          <span className="text-[11px] font-medium uppercase tracking-wider text-zinc-400 md:hidden">
+                            Status
+                          </span>
+                          <span
+                            className={`inline-flex items-center rounded-md px-2 py-0.5 text-[11px] font-semibold capitalize ring-1 ring-inset ${
+                              PERIOD_BADGE_CLASS[period.status] ??
+                              "bg-zinc-100 text-zinc-700 ring-zinc-200/70"
+                            }`}
+                          >
+                            {period.status}
+                          </span>
+                        </td>
+                        <td className="flex items-center justify-between gap-3 py-0.5 font-mono text-zinc-900 md:table-cell md:px-5 md:py-3">
+                          <span className="font-sans text-[11px] font-medium uppercase tracking-wider text-zinc-400 md:hidden">
+                            Lines
+                          </span>
+                          <span>{period.payroll_count ?? 0}</span>
+                        </td>
+                        <td className="flex items-center justify-between gap-3 py-0.5 text-zinc-600 md:table-cell md:px-5 md:py-3">
+                          <span className="text-[11px] font-medium uppercase tracking-wider text-zinc-400 md:hidden">
+                            Processed By
+                          </span>
+                          <span>{period.processed_by_email || "—"}</span>
+                        </td>
+                        <td className="flex items-center justify-end gap-2 border-t border-zinc-100 pt-2.5 md:table-cell md:border-t-0 md:px-5 md:py-3 md:text-right">
+                          <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
+                            {(period.status === "draft" || period.status === "processing") && (
                               <button
                                 type="button"
-                                className="btn btn-secondary btn-sm"
-                                onClick={() => setSelectedPeriodId(String(period.id))}
+                                disabled={isBusy || deleting}
+                                onClick={() =>
+                                  handlePeriodAction(
+                                    period,
+                                    "generate",
+                                    `Generated payroll lines for ${label}.`,
+                                  )
+                                }
+                                className="inline-flex items-center gap-1 rounded-lg bg-teal-700 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-teal-800 disabled:opacity-55"
                               >
-                                {isSelected ? "Viewing Lines" : "View Lines"}
+                                <Play className="h-3 w-3" aria-hidden="true" />
+                                <span>{isBusy ? "Working…" : "Generate"}</span>
                               </button>
-                            </div>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
+                            )}
+
+                            {period.status === "processing" && (
+                              <button
+                                type="button"
+                                disabled={isBusy || deleting}
+                                onClick={() =>
+                                  handlePeriodAction(
+                                    period,
+                                    "process",
+                                    `Processed and locked ${label}.`,
+                                  )
+                                }
+                                className="inline-flex items-center gap-1 rounded-lg border border-zinc-300 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 disabled:opacity-55"
+                              >
+                                <Lock className="h-3 w-3" aria-hidden="true" />
+                                <span>{isBusy ? "Working…" : "Process & Lock"}</span>
+                              </button>
+                            )}
+
+                            {period.status === "processed" && (
+                              <button
+                                type="button"
+                                disabled={isBusy || deleting}
+                                onClick={() =>
+                                  handlePeriodAction(
+                                    period,
+                                    "mark-paid",
+                                    `Marked ${label} as paid.`,
+                                  )
+                                }
+                                className="inline-flex items-center gap-1 rounded-lg bg-emerald-700 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-emerald-800 disabled:opacity-55"
+                              >
+                                <span>{isBusy ? "Working…" : "Mark Paid"}</span>
+                              </button>
+                            )}
+
+                            {period.status === "draft" && isAdmin && (
+                              <button
+                                type="button"
+                                disabled={isBusy || deleting}
+                                onClick={() => setDeleteTarget(period)}
+                                className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-2.5 py-1.5 text-xs font-medium text-red-700 hover:bg-red-100 disabled:opacity-55"
+                              >
+                                <Trash2 className="h-3 w-3" aria-hidden="true" />
+                                <span>Delete</span>
+                              </button>
+                            )}
+
+                            <button
+                              type="button"
+                              onClick={() => setSelectedPeriodId(String(period.id))}
+                              className={`rounded-lg border px-2.5 py-1.5 text-xs font-medium ${
+                                isSelected
+                                  ? "border-teal-300 bg-teal-50 text-teal-800"
+                                  : "border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50"
+                              }`}
+                            >
+                              {isSelected ? "Viewing Lines" : "View Lines"}
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
             </DataState>
           </section>
 
-          <section className="card">
-            <div className="card-header">
+          <section className="overflow-hidden rounded-xl border border-zinc-200/90 bg-white shadow-xs">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-200/80 px-5 py-4">
               <div>
-                <h2 className="card-title">Payroll Lines</h2>
-                <p className="card-subtitle">
+                <h2 className="text-sm font-semibold tracking-tight text-zinc-950">
+                  Payroll Lines
+                </h2>
+                <p className="mt-0.5 text-xs text-zinc-500">
                   {selectedPeriod
                     ? `Filtered to ${formatPeriodMonth(selectedPeriod.year, selectedPeriod.month)}`
-                    : "Showing payroll lines across all periods."}
+                    : "Showing computed payroll lines across all periods."}
                 </p>
               </div>
-              <div className="btn-group">
-                {selectedPeriodId && (
-                  <button
-                    type="button"
-                    className="btn btn-secondary btn-sm"
-                    onClick={() => setSelectedPeriodId("")}
-                  >
-                    Show All Periods
-                  </button>
-                )}
-              </div>
+              {selectedPeriodId && (
+                <button
+                  type="button"
+                  onClick={() => setSelectedPeriodId("")}
+                  className="rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50"
+                >
+                  Show All Periods
+                </button>
+              )}
             </div>
 
             {downloadError && (
-              <div className="card-body" style={{ paddingBottom: 0 }}>
-                <div className="alert alert-error" role="alert">
-                  {downloadError}
+              <div className="border-b border-zinc-100 px-5 py-3">
+                <div
+                  className="flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-700"
+                  role="alert"
+                >
+                  <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>{downloadError}</span>
                 </div>
               </div>
             )}
@@ -608,57 +638,233 @@ export default function PayrollPage() {
               }
               onRetry={() => loadLines(selectedPeriodId)}
             >
-              <div className="table-wrap">
-                <table className="ems-table">
-                  <thead>
-                    <tr>
-                      <th>Code</th>
-                      <th>Employee</th>
-                      <th>Period</th>
-                      <th>Basic Salary</th>
-                      <th>Gross Salary</th>
-                      <th>Deductions</th>
-                      <th>Net Salary</th>
-                      <th>Status</th>
-                      <th>Payslip</th>
+              <table className="block w-full text-left text-[13px] md:table">
+                <thead className="hidden border-b border-zinc-200/80 bg-zinc-50/80 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 md:table-header-group">
+                  <tr>
+                    <th className="px-5 py-3">Employee</th>
+                    <th className="px-5 py-3">Period</th>
+                    <th className="px-5 py-3">Basic</th>
+                    <th className="px-5 py-3">Gross</th>
+                    <th className="px-5 py-3">Deductions</th>
+                    <th className="px-5 py-3">Net Salary</th>
+                    <th className="px-5 py-3">Status</th>
+                    <th className="px-5 py-3 text-right">Payslip</th>
+                  </tr>
+                </thead>
+                <tbody className="block divide-y divide-zinc-200 md:table-row-group md:divide-zinc-100">
+                  {lines.map((row) => (
+                    <tr
+                      key={row.id}
+                      className="block space-y-2 p-4 transition-colors hover:bg-zinc-50/70 md:table-row md:space-y-0 md:p-0"
+                    >
+                      <td className="block pb-1 md:table-cell md:px-5 md:py-3">
+                        <div className="flex items-center gap-2.5">
+                          <Avatar name={row.employee_name} size="sm" />
+                          <div className="min-w-0">
+                            <div className="font-semibold text-zinc-950">{row.employee_name}</div>
+                            <div className="font-mono text-xs text-zinc-500">
+                              {row.employee_code}
+                            </div>
+                          </div>
+                        </div>
+                      </td>
+                      <td className="flex items-center justify-between gap-3 py-0.5 text-zinc-700 md:table-cell md:px-5 md:py-3">
+                        <span className="text-[11px] font-medium uppercase tracking-wider text-zinc-400 md:hidden">
+                          Period
+                        </span>
+                        <span>
+                          {row.period_label ?? formatPeriodMonth(row.period_year, row.period_month)}
+                        </span>
+                      </td>
+                      <td className="flex items-center justify-between gap-3 py-0.5 font-mono text-zinc-600 md:table-cell md:px-5 md:py-3">
+                        <span className="font-sans text-[11px] font-medium uppercase tracking-wider text-zinc-400 md:hidden">
+                          Basic
+                        </span>
+                        <span>${formatMoney(row.basic_salary)}</span>
+                      </td>
+                      <td className="flex items-center justify-between gap-3 py-0.5 font-mono text-zinc-700 md:table-cell md:px-5 md:py-3">
+                        <span className="font-sans text-[11px] font-medium uppercase tracking-wider text-zinc-400 md:hidden">
+                          Gross
+                        </span>
+                        <span>${formatMoney(row.gross_salary)}</span>
+                      </td>
+                      <td className="flex items-center justify-between gap-3 py-0.5 font-mono text-zinc-600 md:table-cell md:px-5 md:py-3">
+                        <span className="font-sans text-[11px] font-medium uppercase tracking-wider text-zinc-400 md:hidden">
+                          Deductions
+                        </span>
+                        <span>${formatMoney(row.total_deductions)}</span>
+                      </td>
+                      <td className="flex items-center justify-between gap-3 py-0.5 font-mono font-semibold text-teal-800 md:table-cell md:px-5 md:py-3">
+                        <span className="font-sans text-[11px] font-medium uppercase tracking-wider text-zinc-400 md:hidden">
+                          Net Salary
+                        </span>
+                        <span>${formatMoney(row.net_salary)}</span>
+                      </td>
+                      <td className="flex items-center justify-between gap-3 py-0.5 md:table-cell md:px-5 md:py-3">
+                        <span className="text-[11px] font-medium uppercase tracking-wider text-zinc-400 md:hidden">
+                          Status
+                        </span>
+                        <span
+                          className={`inline-flex items-center rounded-md px-2 py-0.5 text-[11px] font-semibold capitalize ring-1 ring-inset ${
+                            PERIOD_BADGE_CLASS[row.period_status] ??
+                            "bg-zinc-100 text-zinc-700 ring-zinc-200/70"
+                          }`}
+                        >
+                          {row.period_status}
+                        </span>
+                      </td>
+                      <td className="flex items-center justify-end border-t border-zinc-100 pt-2.5 md:table-cell md:border-t-0 md:px-5 md:py-3 md:text-right">
+                        <button
+                          type="button"
+                          disabled={downloadingId === row.id}
+                          onClick={() => handleDownloadPayslip(row.id)}
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 disabled:opacity-55"
+                        >
+                          <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>{downloadingId === row.id ? "Downloading…" : "Payslip PDF"}</span>
+                        </button>
+                      </td>
                     </tr>
-                  </thead>
-                  <tbody>
-                    {lines.map((row) => (
-                      <tr key={row.id}>
-                        <td className="font-mono">{row.employee_code}</td>
-                        <td style={{ fontWeight: 600 }}>{row.employee_name}</td>
-                        <td>{row.period_label}</td>
-                        <td className="font-mono">${formatMoney(row.basic_salary)}</td>
-                        <td className="font-mono">${formatMoney(row.gross_salary)}</td>
-                        <td className="font-mono">${formatMoney(row.total_deductions)}</td>
-                        <td className="font-mono" style={{ fontWeight: 600 }}>
-                          ${formatMoney(row.net_salary)}
-                        </td>
-                        <td>
-                          <span
-                            className={`badge ${PERIOD_BADGE_CLASS[row.period_status] ?? "badge-neutral"}`}
-                          >
-                            {row.period_status}
-                          </span>
-                        </td>
-                        <td>
-                          <button
-                            type="button"
-                            className="btn btn-secondary btn-sm"
-                            disabled={downloadingId === row.id}
-                            onClick={() => handleDownloadPayslip(row.id)}
-                          >
-                            {downloadingId === row.id ? "Downloading…" : "Payslip PDF"}
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+                  ))}
+                </tbody>
+              </table>
             </DataState>
           </section>
+
+          <SlideOverDrawer
+            open={drawerOpen}
+            onClose={() => {
+              if (!creating) setDrawerOpen(false);
+            }}
+            title="Create Draft Payroll Period"
+            subtitle="Open a new monthly payroll cycle before generating employee payroll lines."
+          >
+            <form className="space-y-4" onSubmit={handleCreatePeriod}>
+              {formError && (
+                <div
+                  className="flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2.5 text-xs font-medium text-red-700"
+                  role="alert"
+                >
+                  <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>{formError}</span>
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+                <div className="space-y-1">
+                  <label className="block text-xs font-medium text-zinc-700" htmlFor="period-month">
+                    Month (1–12)
+                  </label>
+                  <input
+                    id="period-month"
+                    className="form-input font-mono"
+                    type="number"
+                    min={1}
+                    max={12}
+                    value={formState.month}
+                    onChange={(e) => setFormState((prev) => ({ ...prev, month: e.target.value }))}
+                    required
+                    disabled={creating}
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <label className="block text-xs font-medium text-zinc-700" htmlFor="period-year">
+                    Year
+                  </label>
+                  <input
+                    id="period-year"
+                    className="form-input font-mono"
+                    type="number"
+                    min={1900}
+                    max={9999}
+                    value={formState.year}
+                    onChange={(e) => setFormState((prev) => ({ ...prev, year: e.target.value }))}
+                    required
+                    disabled={creating}
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <label
+                    className="block text-xs font-medium text-zinc-700"
+                    htmlFor="period-start-date"
+                  >
+                    Start Date
+                  </label>
+                  <input
+                    id="period-start-date"
+                    className="form-input"
+                    type="date"
+                    value={formState.start_date}
+                    onChange={(e) =>
+                      setFormState((prev) => ({ ...prev, start_date: e.target.value }))
+                    }
+                    required
+                    disabled={creating}
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <label
+                    className="block text-xs font-medium text-zinc-700"
+                    htmlFor="period-end-date"
+                  >
+                    End Date
+                  </label>
+                  <input
+                    id="period-end-date"
+                    className="form-input"
+                    type="date"
+                    value={formState.end_date}
+                    onChange={(e) =>
+                      setFormState((prev) => ({ ...prev, end_date: e.target.value }))
+                    }
+                    required
+                    disabled={creating}
+                  />
+                </div>
+              </div>
+
+              <div className="flex items-center justify-end gap-2 border-t border-zinc-200 pt-4">
+                <button
+                  type="button"
+                  onClick={() => setDrawerOpen(false)}
+                  disabled={creating}
+                  className="rounded-lg border border-zinc-300 bg-white px-3.5 py-2 text-xs font-medium text-zinc-700 hover:bg-zinc-50 disabled:opacity-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={creating}
+                  className="rounded-lg bg-teal-700 px-3.5 py-2 text-xs font-semibold text-white hover:bg-teal-800 disabled:opacity-55"
+                >
+                  {creating ? "Creating…" : "Save Draft Period"}
+                </button>
+              </div>
+            </form>
+          </SlideOverDrawer>
+
+          <ConfirmDialog
+            open={Boolean(deleteTarget)}
+            danger
+            loading={deleting}
+            title="Delete draft payroll period?"
+            description={
+              deleteTarget
+                ? `This will permanently delete the draft payroll period for ${formatPeriodMonth(
+                    deleteTarget.year,
+                    deleteTarget.month,
+                  )}.`
+                : ""
+            }
+            confirmLabel="Confirm Delete"
+            onClose={() => {
+              if (!deleting) setDeleteTarget(null);
+            }}
+            onConfirm={handleConfirmDeletePeriod}
+          />
         </div>
       )}
     </DashboardLayout>
