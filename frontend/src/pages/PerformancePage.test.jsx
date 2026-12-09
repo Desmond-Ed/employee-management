@@ -1,6 +1,7 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { ToastProvider } from "../components/ui/ToastProvider";
 import api from "../services/api";
 import PerformancePage from "./PerformancePage";
 
@@ -45,6 +46,16 @@ function setupRole(role) {
   });
 }
 
+function renderPerformancePage() {
+  return render(
+    <ToastProvider defaultDuration={0}>
+      <MemoryRouter initialEntries={["/performance"]}>
+        <PerformancePage />
+      </MemoryRouter>
+    </ToastProvider>,
+  );
+}
+
 describe("PerformancePage", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -71,26 +82,28 @@ describe("PerformancePage", () => {
       }
       if (url === "/employees/") {
         return Promise.resolve({
-          data: { count: 1, next: null, results: [{ id: 1, employee_code: "EMP-001", name: "Ada Lovelace" }] },
+          data: {
+            count: 1,
+            next: null,
+            results: [{ id: 1, employee_code: "EMP-001", name: "Ada Lovelace" }],
+          },
         });
       }
       return Promise.resolve({ data: [] });
     });
   });
 
-  it("allows Employee role to acknowledge a submitted review via POST /performance/{id}/acknowledge/", async () => {
+  it("allows Employee role to acknowledge a submitted review and hides Create Review", async () => {
     setupRole("employee");
     api.post.mockResolvedValueOnce({ data: { ...SUBMITTED_REVIEW, status: "acknowledged" } });
 
-    render(
-      <MemoryRouter initialEntries={["/performance"]}>
-        <PerformancePage />
-      </MemoryRouter>,
-    );
+    renderPerformancePage();
 
     await waitFor(() => {
       expect(screen.getByText("2026 Q4")).toBeInTheDocument();
     });
+
+    expect(screen.queryByRole("button", { name: "Create Review" })).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: /Acknowledge/i }));
 
@@ -99,15 +112,12 @@ describe("PerformancePage", () => {
     });
   });
 
-  it("allows HR role to submit a draft review via POST /performance/{id}/submit/", async () => {
+  it("allows HR role to create via SlideOverDrawer, submit a draft review, and confirm deletion", async () => {
     setupRole("hr");
-    api.post.mockResolvedValueOnce({ data: { ...DRAFT_REVIEW, status: "submitted" } });
+    api.post.mockResolvedValue({ data: { ...DRAFT_REVIEW, status: "submitted" } });
+    api.delete.mockResolvedValueOnce({});
 
-    render(
-      <MemoryRouter initialEntries={["/performance"]}>
-        <PerformancePage />
-      </MemoryRouter>,
-    );
+    renderPerformancePage();
 
     await waitFor(() => {
       expect(
@@ -116,10 +126,45 @@ describe("PerformancePage", () => {
       expect(screen.getByRole("button", { name: "Submit to Employee" })).toBeInTheDocument();
     });
 
+    fireEvent.click(screen.getByRole("button", { name: "Create Review" }));
+    const drawer = screen.getByRole("dialog", { name: "Create Performance Review" });
+
+    fireEvent.change(within(drawer).getByLabelText("Employee"), {
+      target: { value: "1" },
+    });
+    fireEvent.change(within(drawer).getByLabelText("Review Period"), {
+      target: { value: "2027 Q1" },
+    });
+    fireEvent.change(within(drawer).getByLabelText("Rating (1–5)"), {
+      target: { value: "4" },
+    });
+    fireEvent.click(within(drawer).getByRole("button", { name: "Create Draft Review" }));
+
+    await waitFor(() => {
+      expect(api.post).toHaveBeenCalledWith(
+        "/performance/",
+        expect.objectContaining({
+          employee: 1,
+          review_period: "2027 Q1",
+          rating: 4,
+        }),
+      );
+    });
+
     fireEvent.click(screen.getByRole("button", { name: "Submit to Employee" }));
 
     await waitFor(() => {
       expect(api.post).toHaveBeenCalledWith("/performance/32/submit/");
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+    const confirm = screen.getByRole("dialog", { name: "Delete performance review?" });
+    expect(api.delete).not.toHaveBeenCalled();
+
+    fireEvent.click(within(confirm).getByRole("button", { name: "Confirm Delete" }));
+
+    await waitFor(() => {
+      expect(api.delete).toHaveBeenCalledWith("/performance/32/");
     });
   });
 });
