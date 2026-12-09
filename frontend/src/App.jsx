@@ -2,6 +2,7 @@ import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { AuthProvider } from "./context/AuthContext";
 import ErrorBoundary from "./components/ErrorBoundary";
 import ProtectedRoute from "./components/ProtectedRoute";
+import { ToastProvider } from "./components/ui/ToastProvider";
 import LoginPage from "./pages/LoginPage";
 import UnauthorizedPage from "./pages/UnauthorizedPage";
 import AdminDashboard from "./dashboards/AdminDashboard";
@@ -21,8 +22,9 @@ import AuditLogPage from "./pages/AuditLogPage";
 export default function App() {
   return (
     <ErrorBoundary>
-      <BrowserRouter>
-        <AuthProvider>
+      <ToastProvider>
+        <BrowserRouter>
+          <AuthProvider>
         <Routes>
           <Route path="/login" element={<LoginPage />} />
           <Route path="/unauthorized" element={<UnauthorizedPage />} />
@@ -137,9 +139,10 @@ export default function App() {
               sending an already-authenticated user to their role home. */}
           <Route path="/" element={<Navigate to="/login" replace />} />
           <Route path="*" element={<Navigate to="/login" replace />} />
-        </Routes>
-        </AuthProvider>
-      </BrowserRouter>
+          </Routes>
+          </AuthProvider>
+        </BrowserRouter>
+      </ToastProvider>
     </ErrorBoundary>
   );
 }
