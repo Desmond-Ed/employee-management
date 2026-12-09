@@ -1,8 +1,21 @@
 import { useCallback, useEffect, useState } from "react";
+import {
+  AlertCircle,
+  CheckCircle2,
+  Clock,
+  LogIn,
+  LogOut,
+  MapPin,
+  RefreshCw,
+  X,
+} from "lucide-react";
 import DataState from "../components/DataState";
+import Avatar from "../components/ui/Avatar";
+import { useToast } from "../components/ui/useToast";
 import { useAuth } from "../hooks/useAuth";
 import DashboardLayout from "../layouts/DashboardLayout";
 import api from "../services/api";
+import { extractApiError, unwrapRows } from "../utils/apiHelpers";
 
 const ATTENDANCE_STATUS_OPTIONS = [
   { value: "", label: "All statuses" },
@@ -13,10 +26,10 @@ const ATTENDANCE_STATUS_OPTIONS = [
 ];
 
 const STATUS_BADGE_CLASS = {
-  present: "badge-success",
-  absent: "badge-danger",
-  half_day: "badge-warning",
-  leave: "badge-accent",
+  present: "bg-emerald-50 text-emerald-700 ring-emerald-200/70",
+  absent: "bg-red-50 text-red-700 ring-red-200/70",
+  half_day: "bg-amber-50 text-amber-700 ring-amber-200/70",
+  leave: "bg-teal-50 text-teal-700 ring-teal-200/70",
 };
 
 const MONTH_OPTIONS = [
@@ -33,20 +46,6 @@ const MONTH_OPTIONS = [
   { value: 11, label: "November" },
   { value: 12, label: "December" },
 ];
-
-function extractApiError(err, fallback) {
-  const data = err?.response?.data;
-  if (!data) return fallback;
-  if (typeof data.detail === "string") return data.detail;
-  if (Array.isArray(data) && typeof data[0] === "string") return data[0];
-  if (typeof data === "object") {
-    for (const value of Object.values(data)) {
-      if (typeof value === "string") return value;
-      if (Array.isArray(value) && typeof value[0] === "string") return value[0];
-    }
-  }
-  return fallback;
-}
 
 function formatTime(timeStr) {
   if (!timeStr) return "—";
@@ -68,9 +67,10 @@ function getTodayIso() {
 
 export default function AttendancePage() {
   const { role } = useAuth();
+  const toast = useToast();
   const isAdminOrHr = role === "admin" || role === "hr";
 
-  // Shared filter state for daily records (both Employee /me/ and Admin/HR /)
+  // Shared filter state for daily records
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
@@ -101,7 +101,7 @@ export default function AttendancePage() {
       const response = await api.get("/attendance/me/", {
         params: { date_from: today, date_to: today },
       });
-      const rows = Array.isArray(response.data) ? response.data : (response.data?.results ?? []);
+      const rows = unwrapRows(response.data);
       setTodayRecord(rows[0] ?? null);
     } catch {
       // Non-fatal; main table DataState surfaces any permission/profile error
@@ -119,8 +119,7 @@ export default function AttendancePage() {
 
       const endpoint = isAdminOrHr ? "/attendance/" : "/attendance/me/";
       const response = await api.get(endpoint, { params });
-      const rows = Array.isArray(response.data) ? response.data : (response.data?.results ?? []);
-      setRecords(rows);
+      setRecords(unwrapRows(response.data));
     } catch (err) {
       setError(extractApiError(err, "Unable to load attendance records."));
     } finally {
@@ -136,8 +135,7 @@ export default function AttendancePage() {
       const response = await api.get("/attendance/report/monthly/", {
         params: { month: reportMonth, year: reportYear },
       });
-      const rows = Array.isArray(response.data?.results) ? response.data.results : [];
-      setMonthlyRows(rows);
+      setMonthlyRows(unwrapRows(response.data));
     } catch (err) {
       setError(extractApiError(err, "Unable to load monthly attendance summary."));
     } finally {
@@ -169,9 +167,12 @@ export default function AttendancePage() {
       const response = await api.post(`/attendance/${endpoint}/`, payload);
       setTodayRecord(response.data);
       setActionMessage(successText);
+      toast.success(successText);
       await loadDailyRecords();
     } catch (err) {
-      setActionError(extractApiError(err, "Unable to update attendance."));
+      const msg = extractApiError(err, "Unable to update attendance.");
+      setActionError(msg);
+      toast.error(msg);
     } finally {
       setActionBusy(false);
     }
@@ -209,110 +210,134 @@ export default function AttendancePage() {
       actions={
         <button
           type="button"
-          className="btn btn-secondary btn-sm"
           onClick={handleRefresh}
           disabled={loading}
+          className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 disabled:opacity-55"
         >
-          Refresh
+          <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} aria-hidden="true" />
+          <span className="hidden sm:inline">Refresh</span>
         </button>
       }
     >
-      <div className="dashboard-stack">
+      <div className="space-y-6">
         {!isAdminOrHr && (
-          <section className="card">
-            <div className="card-header">
-              <div>
-                <h2 className="card-title">Today&apos;s Check-In &amp; Check-Out</h2>
-                <p className="card-subtitle">
-                  {checkedOutToday
-                    ? `Checked in at ${formatTime(todayRecord.check_in)} · Checked out at ${formatTime(todayRecord.check_out)}`
-                    : checkedInToday
-                      ? `Checked in at ${formatTime(todayRecord.check_in)} — remember to check out when your shift ends.`
-                      : "You have not checked in yet today."}
-                </p>
+          <section className="overflow-hidden rounded-xl border border-zinc-200/90 bg-white shadow-xs">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-200/80 px-5 py-4">
+              <div className="flex items-start gap-3">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-teal-50 text-teal-700 ring-1 ring-teal-200/70">
+                  <Clock className="h-4 w-4" aria-hidden="true" />
+                </div>
+                <div>
+                  <h2 className="text-sm font-semibold tracking-tight text-zinc-950">
+                    Today&apos;s Check-In &amp; Check-Out
+                  </h2>
+                  <p className="mt-0.5 text-xs text-zinc-500">
+                    {checkedOutToday
+                      ? `Checked in at ${formatTime(todayRecord.check_in)} · Checked out at ${formatTime(todayRecord.check_out)}`
+                      : checkedInToday
+                        ? `Checked in at ${formatTime(todayRecord.check_in)} — remember to check out when your shift ends.`
+                        : "You have not checked in yet today."}
+                  </p>
+                </div>
               </div>
               {todayRecord?.status && (
                 <span
-                  className={`badge ${STATUS_BADGE_CLASS[todayRecord.status] ?? "badge-neutral"}`}
+                  className={`inline-flex items-center rounded-md px-2 py-0.5 text-[11px] font-semibold capitalize ring-1 ring-inset ${
+                    STATUS_BADGE_CLASS[todayRecord.status] ??
+                    "bg-zinc-100 text-zinc-700 ring-zinc-200/70"
+                  }`}
                 >
                   {formatStatusLabel(todayRecord.status)}
                 </span>
               )}
             </div>
 
-            <div className="card-body">
-              <div
-                style={{
-                  display: "flex",
-                  flexWrap: "wrap",
-                  alignItems: "flex-end",
-                  gap: 14,
-                  justifyContent: "space-between",
-                }}
-              >
-                <div className="form-field" style={{ flex: "1 1 260px", maxWidth: 380 }}>
-                  <label className="form-label" htmlFor="attendance-location">
+            <div className="space-y-4 p-5">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+                <div className="w-full space-y-1 sm:max-w-sm">
+                  <label
+                    className="block text-xs font-medium text-zinc-700"
+                    htmlFor="attendance-location"
+                  >
                     Location (optional)
                   </label>
-                  <input
-                    id="attendance-location"
-                    type="text"
-                    className="form-input"
-                    placeholder="e.g. HQ Office or Remote"
-                    maxLength={255}
-                    value={locationInput}
-                    onChange={(e) => setLocationInput(e.target.value)}
-                    disabled={actionBusy}
-                  />
+                  <div className="relative">
+                    <MapPin
+                      className="pointer-events-none absolute top-2.5 left-3 h-3.5 w-3.5 text-zinc-400"
+                      aria-hidden="true"
+                    />
+                    <input
+                      id="attendance-location"
+                      type="text"
+                      className="form-input pl-8"
+                      placeholder="e.g. HQ Office or Remote"
+                      maxLength={255}
+                      value={locationInput}
+                      onChange={(e) => setLocationInput(e.target.value)}
+                      disabled={actionBusy}
+                    />
+                  </div>
                 </div>
 
-                <div className="btn-group">
+                <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
-                    className="btn btn-primary"
                     disabled={actionBusy || checkedInToday}
                     onClick={() => handleCheckAction("check-in", "Checked in for today.")}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-teal-700 px-3.5 py-2 text-xs font-semibold text-white hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-50"
                   >
-                    {actionBusy && !checkedInToday ? "Checking in…" : "Check In"}
+                    <LogIn className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>{actionBusy && !checkedInToday ? "Checking in…" : "Check In"}</span>
                   </button>
                   <button
                     type="button"
-                    className="btn btn-secondary"
                     disabled={actionBusy || !checkedInToday || checkedOutToday}
                     onClick={() => handleCheckAction("check-out", "Checked out for today.")}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-300 bg-white px-3.5 py-2 text-xs font-semibold text-zinc-700 hover:bg-zinc-50 disabled:cursor-not-allowed disabled:opacity-50"
                   >
-                    {actionBusy && checkedInToday && !checkedOutToday
-                      ? "Checking out…"
-                      : "Check Out"}
+                    <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>
+                      {actionBusy && checkedInToday && !checkedOutToday
+                        ? "Checking out…"
+                        : "Check Out"}
+                    </span>
                   </button>
                 </div>
               </div>
 
               {actionMessage && (
-                <div className="alert alert-success" role="status" style={{ marginTop: 14 }}>
-                  {actionMessage}
+                <div
+                  className="flex items-center gap-2 rounded-lg border border-teal-200 bg-teal-50 px-3 py-2 text-xs font-medium text-teal-800"
+                  role="status"
+                >
+                  <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>{actionMessage}</span>
                 </div>
               )}
               {actionError && (
-                <div className="alert alert-error" role="alert" style={{ marginTop: 14 }}>
-                  {actionError}
+                <div
+                  className="flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-700"
+                  role="alert"
+                >
+                  <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>{actionError}</span>
                 </div>
               )}
             </div>
           </section>
         )}
 
-        <section className="card">
-          <div className="card-header">
+        <section className="overflow-hidden rounded-xl border border-zinc-200/90 bg-white shadow-xs">
+          <div className="flex flex-col gap-3 border-b border-zinc-200/80 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <h2 className="card-title">
+              <h2 className="text-sm font-semibold tracking-tight text-zinc-950">
                 {isAdminOrHr
                   ? viewMode === "monthly"
                     ? "Monthly Attendance Summary"
                     : "Daily Attendance Records"
                   : "My Attendance History"}
               </h2>
-              <p className="card-subtitle">
+              <p className="mt-0.5 text-xs text-zinc-500">
                 {isAdminOrHr
                   ? viewMode === "monthly"
                     ? "Aggregated attendance counts and hours by employee."
@@ -322,18 +347,30 @@ export default function AttendancePage() {
             </div>
 
             {isAdminOrHr && (
-              <div className="btn-group" role="group" aria-label="Attendance view mode">
+              <div
+                className="inline-flex w-fit rounded-lg border border-zinc-200 bg-zinc-50 p-1"
+                role="group"
+                aria-label="Attendance view mode"
+              >
                 <button
                   type="button"
-                  className={`btn btn-sm ${viewMode === "daily" ? "btn-primary" : "btn-secondary"}`}
                   onClick={() => setViewMode("daily")}
+                  className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+                    viewMode === "daily"
+                      ? "bg-white text-zinc-950 shadow-xs"
+                      : "text-zinc-600 hover:text-zinc-950"
+                  }`}
                 >
                   Daily Records
                 </button>
                 <button
                   type="button"
-                  className={`btn btn-sm ${viewMode === "monthly" ? "btn-primary" : "btn-secondary"}`}
                   onClick={() => setViewMode("monthly")}
+                  className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+                    viewMode === "monthly"
+                      ? "bg-white text-zinc-950 shadow-xs"
+                      : "text-zinc-600 hover:text-zinc-950"
+                  }`}
                 >
                   Monthly Summary
                 </button>
@@ -341,11 +378,11 @@ export default function AttendancePage() {
             )}
           </div>
 
-          <div className="card-body" style={{ borderBottom: "1px solid var(--border)" }}>
+          <div className="border-b border-zinc-200/80 bg-zinc-50/50 px-5 py-3.5">
             {isAdminOrHr && viewMode === "monthly" ? (
-              <div style={{ display: "flex", flexWrap: "wrap", gap: 14, alignItems: "flex-end" }}>
-                <div className="form-field" style={{ minWidth: 180 }}>
-                  <label className="form-label" htmlFor="report-month">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                <div className="space-y-1">
+                  <label className="block text-xs font-medium text-zinc-600" htmlFor="report-month">
                     Month
                   </label>
                   <select
@@ -362,8 +399,8 @@ export default function AttendancePage() {
                   </select>
                 </div>
 
-                <div className="form-field" style={{ width: 130 }}>
-                  <label className="form-label" htmlFor="report-year">
+                <div className="space-y-1">
+                  <label className="block text-xs font-medium text-zinc-600" htmlFor="report-year">
                     Year
                   </label>
                   <input
@@ -381,9 +418,9 @@ export default function AttendancePage() {
                 </div>
               </div>
             ) : (
-              <div style={{ display: "flex", flexWrap: "wrap", gap: 14, alignItems: "flex-end" }}>
-                <div className="form-field" style={{ minWidth: 160 }}>
-                  <label className="form-label" htmlFor="att-date-from">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                <div className="space-y-1">
+                  <label className="block text-xs font-medium text-zinc-600" htmlFor="att-date-from">
                     From date
                   </label>
                   <input
@@ -395,8 +432,8 @@ export default function AttendancePage() {
                   />
                 </div>
 
-                <div className="form-field" style={{ minWidth: 160 }}>
-                  <label className="form-label" htmlFor="att-date-to">
+                <div className="space-y-1">
+                  <label className="block text-xs font-medium text-zinc-600" htmlFor="att-date-to">
                     To date
                   </label>
                   <input
@@ -408,8 +445,11 @@ export default function AttendancePage() {
                   />
                 </div>
 
-                <div className="form-field" style={{ minWidth: 160 }}>
-                  <label className="form-label" htmlFor="att-status-filter">
+                <div className="space-y-1">
+                  <label
+                    className="block text-xs font-medium text-zinc-600"
+                    htmlFor="att-status-filter"
+                  >
                     Status
                   </label>
                   <select
@@ -427,13 +467,16 @@ export default function AttendancePage() {
                 </div>
 
                 {hasFilters && (
-                  <button
-                    type="button"
-                    className="btn btn-secondary btn-sm"
-                    onClick={handleResetFilters}
-                  >
-                    Clear filters
-                  </button>
+                  <div className="flex items-end">
+                    <button
+                      type="button"
+                      onClick={handleResetFilters}
+                      className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-zinc-300 bg-white px-3 py-2 text-xs font-medium text-zinc-700 hover:bg-zinc-50 sm:w-auto"
+                    >
+                      <X className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>Clear filters</span>
+                    </button>
+                  </div>
                 )}
               </div>
             )}
@@ -448,40 +491,77 @@ export default function AttendancePage() {
               emptyMessage="No attendance records were found for the selected month and year."
               onRetry={loadMonthlyReport}
             >
-              <div className="table-wrap">
-                <table className="ems-table">
-                  <thead>
-                    <tr>
-                      <th>Code</th>
-                      <th>Employee</th>
-                      <th>Present</th>
-                      <th>Absent</th>
-                      <th>Half Day</th>
-                      <th>Leave</th>
-                      <th>Working Hours</th>
-                      <th>Overtime</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {monthlyRows.map((row) => {
-                      const code = row.employee_code ?? row.employee__employee_code;
-                      const name = row.employee_name ?? row.employee__name;
-                      return (
-                        <tr key={row.employee_id ?? code}>
-                          <td className="font-mono">{code}</td>
-                          <td>{name}</td>
-                          <td className="font-mono">{row.days_present ?? 0}</td>
-                          <td className="font-mono">{row.days_absent ?? 0}</td>
-                          <td className="font-mono">{row.days_half_day ?? 0}</td>
-                          <td className="font-mono">{row.days_leave ?? 0}</td>
-                          <td className="font-mono">{row.total_working_hours ?? "0.00"}</td>
-                          <td className="font-mono">{row.total_overtime ?? "0.00"}</td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
+              <table className="block w-full text-left text-[13px] md:table">
+                <thead className="hidden border-b border-zinc-200/80 bg-zinc-50/80 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 md:table-header-group">
+                  <tr>
+                    <th className="px-5 py-3">Employee</th>
+                    <th className="px-5 py-3">Present</th>
+                    <th className="px-5 py-3">Absent</th>
+                    <th className="px-5 py-3">Half Day</th>
+                    <th className="px-5 py-3">Leave</th>
+                    <th className="px-5 py-3">Working Hours</th>
+                    <th className="px-5 py-3">Overtime</th>
+                  </tr>
+                </thead>
+                <tbody className="block divide-y divide-zinc-200 md:table-row-group md:divide-zinc-100">
+                  {monthlyRows.map((row) => {
+                    const code = row.employee_code ?? row.employee__employee_code;
+                    const name = row.employee_name ?? row.employee__name;
+                    return (
+                      <tr
+                        key={row.employee_id ?? code}
+                        className="block space-y-2 p-4 transition-colors hover:bg-zinc-50/70 md:table-row md:space-y-0 md:p-0"
+                      >
+                        <td className="block pb-1 md:table-cell md:px-5 md:py-3">
+                          <div className="flex items-center gap-2.5">
+                            <Avatar name={name} size="sm" />
+                            <div className="min-w-0">
+                              <div className="font-semibold text-zinc-950">{name}</div>
+                              <div className="font-mono text-xs text-zinc-500">{code}</div>
+                            </div>
+                          </div>
+                        </td>
+                        <td className="flex items-center justify-between gap-3 py-0.5 font-mono text-zinc-900 md:table-cell md:px-5 md:py-3">
+                          <span className="font-sans text-[11px] font-medium uppercase tracking-wider text-zinc-400 md:hidden">
+                            Present
+                          </span>
+                          <span>{row.days_present ?? row.present_days ?? 0}</span>
+                        </td>
+                        <td className="flex items-center justify-between gap-3 py-0.5 font-mono text-zinc-600 md:table-cell md:px-5 md:py-3">
+                          <span className="font-sans text-[11px] font-medium uppercase tracking-wider text-zinc-400 md:hidden">
+                            Absent
+                          </span>
+                          <span>{row.days_absent ?? row.absent_days ?? 0}</span>
+                        </td>
+                        <td className="flex items-center justify-between gap-3 py-0.5 font-mono text-zinc-600 md:table-cell md:px-5 md:py-3">
+                          <span className="font-sans text-[11px] font-medium uppercase tracking-wider text-zinc-400 md:hidden">
+                            Half Day
+                          </span>
+                          <span>{row.days_half_day ?? 0}</span>
+                        </td>
+                        <td className="flex items-center justify-between gap-3 py-0.5 font-mono text-zinc-600 md:table-cell md:px-5 md:py-3">
+                          <span className="font-sans text-[11px] font-medium uppercase tracking-wider text-zinc-400 md:hidden">
+                            Leave
+                          </span>
+                          <span>{row.days_leave ?? 0}</span>
+                        </td>
+                        <td className="flex items-center justify-between gap-3 py-0.5 font-mono font-medium text-zinc-900 md:table-cell md:px-5 md:py-3">
+                          <span className="font-sans text-[11px] font-medium uppercase tracking-wider text-zinc-400 md:hidden">
+                            Working Hours
+                          </span>
+                          <span>{row.total_working_hours ?? "0.00"}</span>
+                        </td>
+                        <td className="flex items-center justify-between gap-3 py-0.5 font-mono text-zinc-700 md:table-cell md:px-5 md:py-3">
+                          <span className="font-sans text-[11px] font-medium uppercase tracking-wider text-zinc-400 md:hidden">
+                            Overtime
+                          </span>
+                          <span>{row.total_overtime ?? row.total_overtime_hours ?? "0.00"}</span>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
             </DataState>
           ) : (
             <DataState
@@ -496,46 +576,102 @@ export default function AttendancePage() {
               }
               onRetry={loadDailyRecords}
             >
-              <div className="table-wrap">
-                <table className="ems-table">
-                  <thead>
-                    <tr>
-                      <th>Date</th>
-                      {isAdminOrHr && <th>Code</th>}
-                      {isAdminOrHr && <th>Employee</th>}
-                      {isAdminOrHr && <th>Department</th>}
-                      <th>Check In</th>
-                      <th>Check Out</th>
-                      <th>Working Hours</th>
-                      <th>Overtime</th>
-                      <th>Status</th>
-                      {!isAdminOrHr && <th>Location</th>}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {records.map((row) => (
-                      <tr key={row.id}>
-                        <td className="font-mono">{row.date}</td>
-                        {isAdminOrHr && <td className="font-mono">{row.employee_code}</td>}
-                        {isAdminOrHr && <td>{row.employee_name}</td>}
-                        {isAdminOrHr && <td>{row.department_name || "—"}</td>}
-                        <td className="font-mono">{formatTime(row.check_in)}</td>
-                        <td className="font-mono">{formatTime(row.check_out)}</td>
-                        <td className="font-mono">{row.working_hours ?? "0.00"}</td>
-                        <td className="font-mono">{row.overtime ?? "0.00"}</td>
-                        <td>
-                          <span
-                            className={`badge ${STATUS_BADGE_CLASS[row.status] ?? "badge-neutral"}`}
-                          >
-                            {formatStatusLabel(row.status)}
-                          </span>
+              <table className="block w-full text-left text-[13px] md:table">
+                <thead className="hidden border-b border-zinc-200/80 bg-zinc-50/80 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 md:table-header-group">
+                  <tr>
+                    <th className="px-5 py-3">Date</th>
+                    {isAdminOrHr && <th className="px-5 py-3">Employee</th>}
+                    {isAdminOrHr && <th className="px-5 py-3">Department</th>}
+                    <th className="px-5 py-3">Check In</th>
+                    <th className="px-5 py-3">Check Out</th>
+                    <th className="px-5 py-3">Working Hours</th>
+                    <th className="px-5 py-3">Overtime</th>
+                    <th className="px-5 py-3">Status</th>
+                    {!isAdminOrHr && <th className="px-5 py-3">Location</th>}
+                  </tr>
+                </thead>
+                <tbody className="block divide-y divide-zinc-200 md:table-row-group md:divide-zinc-100">
+                  {records.map((row) => (
+                    <tr
+                      key={row.id}
+                      className="block space-y-2 p-4 transition-colors hover:bg-zinc-50/70 md:table-row md:space-y-0 md:p-0"
+                    >
+                      <td className="flex items-center justify-between gap-3 py-0.5 font-mono text-xs font-medium text-zinc-900 md:table-cell md:px-5 md:py-3">
+                        <span className="font-sans text-[11px] font-medium uppercase tracking-wider text-zinc-400 md:hidden">
+                          Date
+                        </span>
+                        <span>{row.date}</span>
+                      </td>
+                      {isAdminOrHr && (
+                        <td className="block py-0.5 md:table-cell md:px-5 md:py-3">
+                          <div className="flex items-center gap-2.5">
+                            <Avatar name={row.employee_name} size="sm" />
+                            <div className="min-w-0">
+                              <div className="font-semibold text-zinc-950">{row.employee_name}</div>
+                              <div className="font-mono text-xs text-zinc-500">
+                                {row.employee_code}
+                              </div>
+                            </div>
+                          </div>
                         </td>
-                        {!isAdminOrHr && <td>{row.location || "—"}</td>}
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+                      )}
+                      {isAdminOrHr && (
+                        <td className="flex items-center justify-between gap-3 py-0.5 text-zinc-600 md:table-cell md:px-5 md:py-3">
+                          <span className="text-[11px] font-medium uppercase tracking-wider text-zinc-400 md:hidden">
+                            Department
+                          </span>
+                          <span>{row.department_name || "—"}</span>
+                        </td>
+                      )}
+                      <td className="flex items-center justify-between gap-3 py-0.5 font-mono text-xs text-zinc-700 md:table-cell md:px-5 md:py-3">
+                        <span className="font-sans text-[11px] font-medium uppercase tracking-wider text-zinc-400 md:hidden">
+                          Check In
+                        </span>
+                        <span>{formatTime(row.check_in)}</span>
+                      </td>
+                      <td className="flex items-center justify-between gap-3 py-0.5 font-mono text-xs text-zinc-700 md:table-cell md:px-5 md:py-3">
+                        <span className="font-sans text-[11px] font-medium uppercase tracking-wider text-zinc-400 md:hidden">
+                          Check Out
+                        </span>
+                        <span>{formatTime(row.check_out)}</span>
+                      </td>
+                      <td className="flex items-center justify-between gap-3 py-0.5 font-mono text-zinc-900 md:table-cell md:px-5 md:py-3">
+                        <span className="font-sans text-[11px] font-medium uppercase tracking-wider text-zinc-400 md:hidden">
+                          Working Hours
+                        </span>
+                        <span>{row.working_hours ?? "0.00"}</span>
+                      </td>
+                      <td className="flex items-center justify-between gap-3 py-0.5 font-mono text-zinc-600 md:table-cell md:px-5 md:py-3">
+                        <span className="font-sans text-[11px] font-medium uppercase tracking-wider text-zinc-400 md:hidden">
+                          Overtime
+                        </span>
+                        <span>{row.overtime ?? row.overtime_hours ?? "0.00"}</span>
+                      </td>
+                      <td className="flex items-center justify-between gap-3 py-0.5 md:table-cell md:px-5 md:py-3">
+                        <span className="text-[11px] font-medium uppercase tracking-wider text-zinc-400 md:hidden">
+                          Status
+                        </span>
+                        <span
+                          className={`inline-flex items-center rounded-md px-2 py-0.5 text-[11px] font-semibold capitalize ring-1 ring-inset ${
+                            STATUS_BADGE_CLASS[row.status] ??
+                            "bg-zinc-100 text-zinc-700 ring-zinc-200/70"
+                          }`}
+                        >
+                          {formatStatusLabel(row.status)}
+                        </span>
+                      </td>
+                      {!isAdminOrHr && (
+                        <td className="flex items-center justify-between gap-3 py-0.5 text-zinc-600 md:table-cell md:px-5 md:py-3">
+                          <span className="text-[11px] font-medium uppercase tracking-wider text-zinc-400 md:hidden">
+                            Location
+                          </span>
+                          <span>{row.location || "—"}</span>
+                        </td>
+                      )}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </DataState>
           )}
         </section>
