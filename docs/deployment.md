@@ -60,6 +60,30 @@ Set `SECURE_SSL_REDIRECT="True"` when terminating HTTPS at a reverse proxy/load 
 | Variable | Example |
 |---|---|
 | `VITE_API_URL` | `https://api.example.com/api/v1` |
+| `VITE_DEMO_MODE` | `false` (`true` enables one-click demo credential fill on the sign-in page) |
+
+---
+
+## Free-Tier Live Deployment (Vercel + Render + Neon)
+
+Deploy a live portfolio or staging environment at zero cost using **Neon** (PostgreSQL), **Render** (Docker backend), and **Vercel** (React SPA):
+
+1. **Database (Neon):** Create a free PostgreSQL 16 database on Neon and copy the pooled connection string (`postgresql://...?sslmode=require`).
+2. **Backend (Render via `render.yaml`):**
+   - Connect the repository as a Render Blueprint (`render.yaml` defines `ems-backend` using `backend/Dockerfile`, `plan: free`, `healthCheckPath: /health/`).
+   - Provide the `sync: false` secrets in the Render dashboard:
+     - `SECRET_KEY` (32+ random characters)
+     - `ALLOWED_HOSTS` (`ems-backend.onrender.com`, or your custom API domain)
+     - `DATABASE_URL` (your Neon connection string)
+     - `CORS_ALLOWED_ORIGINS` (`https://<your-vercel-app>.vercel.app`)
+     - `CSRF_TRUSTED_ORIGINS` (`https://<your-vercel-app>.vercel.app,https://<your-render-app>.onrender.com`)
+   - On startup, `render.yaml` runs migrations, executes `seed_ems_data --force` (idempotent demo accounts: `admin@ems.local`, `hr@ems.local`, `employee@ems.local`), and boots Gunicorn (`--workers 2`).
+3. **Frontend (Vercel):**
+   - Import the repository in Vercel with **Root Directory** set to `frontend` (`frontend/vercel.json` configures SPA rewrites and security headers).
+   - Set environment variables:
+     - `VITE_API_URL=https://<your-render-app>.onrender.com/api/v1`
+     - `VITE_DEMO_MODE=true` (keep `false` for non-demo production deployments).
+   - Note: Render free-tier web services sleep after 15 minutes of inactivity (~30–50s cold start on first request).
 
 ---
 

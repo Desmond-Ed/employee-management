@@ -97,6 +97,7 @@ employee-management/
 | 16 | Production hardening (Redis cache, `SECRET_KEY` guard, live `/health/` probe, zero OpenAPI warnings, Nginx/Compose hardening) | Done |
 | 17 | CI Node 24 actions upgrade (`@v7`) and multi-stage slim backend `Dockerfile` | Done |
 | 18 | Modern responsive SaaS UI overhaul (Tailwind CSS v4, `lucide-react`, `SlideOverDrawer`, `ConfirmDialog`, `ToastProvider`, mobile nav & card tables) | Done |
+| 19 | Free-tier live deployment prep (`vercel.json`, `render.yaml`, opt-in `VITE_DEMO_MODE` quick-fill, and deployment guide) | Done |
 
 ## Verification
 

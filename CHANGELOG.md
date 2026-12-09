@@ -2,6 +2,12 @@
 
 All notable changes to the Employee Management System are tracked here by delivery phase.
 
+## Phase 19 — Free-Tier Live Deployment Prep (Vercel + Render + Neon)
+- Added `frontend/vercel.json` with SPA `/(.*) -> /index.html` rewrite and security/caching headers matching `frontend/nginx.conf`.
+- Added `render.yaml` Blueprint for a free-tier Docker web service (`ems-backend`, `/health/` probe, automatic `migrate` + idempotent `seed_ems_data --force`, Gunicorn on `$PORT`, and `sync: false` secret placeholders).
+- Added opt-in recruiter demo quick-fill on `LoginPage.jsx` strictly gated behind `VITE_DEMO_MODE === "true"` (documented as `VITE_DEMO_MODE=false` in `frontend/.env.example`), with unit tests in `LoginPage.test.jsx`.
+- Added Free-Tier Live Deployment (Vercel + Render + Neon) guide to `docs/deployment.md` and synced `README.md` Build Status.
+
 ## Phase 18 — Modern Responsive SaaS UI Overhaul
 - **18A (SaaS Design System & Shell):** Configured Tailwind CSS v4 (`@tailwindcss/vite`) + `lucide-react` icons; added reusable `components/ui/` primitives (`Avatar`, `SlideOverDrawer`, `ConfirmDialog`, `ToastProvider`/`useToast`, `Skeleton`); redesigned `DashboardLayout` (sticky dark-zinc sidebar + mobile slide-over drawer), split-screen `LoginPage`, `ChangePasswordModal`, `DataState`, `ErrorBoundary`, and `UnauthorizedPage`.
 - **18B (Dashboards & Directory Overhaul):** Migrated `OrgSummaryCards`, `ReportExportCard`, `AdminDashboard`, `HRDashboard`, and `EmployeeDashboard` with visual progress bars and responsive table-to-card layouts; moved `EmployeesPage`, `DepartmentsPage`, and `UsersPage` creation/edit forms into `SlideOverDrawer` and protected Admin deletes with `ConfirmDialog`.
