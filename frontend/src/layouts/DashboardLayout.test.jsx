@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import api from "../services/api";
@@ -61,5 +61,16 @@ describe("DashboardLayout RBAC navigation", () => {
     expect(screen.queryByText("Departments")).not.toBeInTheDocument();
     expect(screen.queryByText("Users")).not.toBeInTheDocument();
     expect(screen.queryByText("Audit Log")).not.toBeInTheDocument();
+  });
+
+  it("opens and closes the mobile slide-over navigation drawer", () => {
+    renderLayout("admin");
+    expect(screen.queryByRole("dialog", { name: "Mobile navigation menu" })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Open navigation menu" }));
+    expect(screen.getByRole("dialog", { name: "Mobile navigation menu" })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Close navigation menu" }));
+    expect(screen.queryByRole("dialog", { name: "Mobile navigation menu" })).not.toBeInTheDocument();
   });
 });
