@@ -44,7 +44,7 @@ Design docs live in `docs/`; decisions in `docs/adr/`. Read the relevant doc/ADR
 
 - Axios instance with JWT attach + refresh-on-401 interceptor in `services/`. Don't create a second client.
 - Data loading uses hooks (e.g. `useDashboardSummary`) and `components/DataState.jsx` for loading/empty/error states.
-- Styling: use the existing design tokens in `index.css` (Fraunces / Inter / IBM Plex Mono; pine-teal, amber, slate role accents). No new UI libraries without asking.
+- Styling: Tailwind CSS v4 (`@tailwindcss/vite`) + `lucide-react` icons, with pine-teal / amber / slate role accents and Inter / IBM Plex Mono typography. Legacy component classes remain in `@layer components` in `index.css` during incremental migration. No other UI libraries without asking.
 - Role-gated routes/UI must mirror backend permissions, but the backend is the source of truth.
 - Run `npm run build` and `npx oxlint` before declaring done.
 
