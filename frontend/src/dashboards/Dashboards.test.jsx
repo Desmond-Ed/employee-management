@@ -198,6 +198,7 @@ describe("Role Dashboards", () => {
       expect(screen.getByText("Ada Lovelace")).toBeInTheDocument();
       expect(screen.getByText("16 days")).toBeInTheDocument();
       expect(screen.getByText("Latest Finalized Payslip")).toBeInTheDocument();
+      expect(screen.getByText("83% remaining")).toBeInTheDocument();
     });
 
     expect(screen.queryByText("CSV Report Exports")).not.toBeInTheDocument();

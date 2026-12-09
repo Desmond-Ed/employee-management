@@ -1,13 +1,19 @@
 import { useCallback, useEffect, useState } from "react";
+import { AlertCircle, Pencil, Plus, RefreshCw, Search, Trash2, UserCheck, X } from "lucide-react";
 import DataState from "../components/DataState";
+import Avatar from "../components/ui/Avatar";
+import ConfirmDialog from "../components/ui/ConfirmDialog";
+import SlideOverDrawer from "../components/ui/SlideOverDrawer";
+import { useToast } from "../components/ui/useToast";
 import { useAuth } from "../hooks/useAuth";
 import DashboardLayout from "../layouts/DashboardLayout";
 import api from "../services/api";
 import { extractApiError, fetchAllPages, unwrapRows } from "../utils/apiHelpers";
+import { formatMoney } from "../utils/formatters";
 
 const STATUS_BADGE_CLASS = {
-  active: "badge-success",
-  inactive: "badge-neutral",
+  active: "bg-emerald-50 text-emerald-700 ring-emerald-200/70",
+  inactive: "bg-zinc-100 text-zinc-600 ring-zinc-200/70",
 };
 
 const INITIAL_FORM = {
@@ -22,17 +28,9 @@ const INITIAL_FORM = {
   status: "active",
 };
 
-function formatMoney(val) {
-  const num = Number(val ?? 0);
-  if (Number.isNaN(num)) return val ?? "0.00";
-  return num.toLocaleString(undefined, {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  });
-}
-
 export default function EmployeesPage() {
   const { role } = useAuth();
+  const toast = useToast();
   const isAdminOrHr = role === "admin" || role === "hr";
   const isAdmin = role === "admin";
 
@@ -53,17 +51,17 @@ export default function EmployeesPage() {
   const [departmentFilter, setDepartmentFilter] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
 
-  // Create / Edit form
+  // Drawer Create / Edit form
+  const [drawerOpen, setDrawerOpen] = useState(false);
   const [editingEmployee, setEditingEmployee] = useState(null);
   const [formState, setFormState] = useState(INITIAL_FORM);
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState(null);
-  const [formSuccess, setFormSuccess] = useState(null);
 
-  // Row deletion
-  const [busyId, setBusyId] = useState(null);
+  // ConfirmDialog deletion
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [deleting, setDeleting] = useState(false);
   const [rowError, setRowError] = useState(null);
-  const [rowSuccess, setRowSuccess] = useState(null);
 
   const loadMyProfile = useCallback(async () => {
     setProfileLoading(true);
@@ -125,14 +123,14 @@ export default function EmployeesPage() {
     }
   }, [isAdminOrHr, loadEmployees]);
 
-  function startCreateMode() {
+  function openCreateDrawer() {
     setEditingEmployee(null);
     setFormState(INITIAL_FORM);
     setFormError(null);
-    setFormSuccess(null);
+    setDrawerOpen(true);
   }
 
-  function startEditEmployee(emp) {
+  function openEditDrawer(emp) {
     setEditingEmployee(emp);
     setFormState({
       employee_code: emp.employee_code ?? "",
@@ -146,14 +144,20 @@ export default function EmployeesPage() {
       status: emp.status ?? "active",
     });
     setFormError(null);
-    setFormSuccess(null);
+    setDrawerOpen(true);
+  }
+
+  function closeDrawer() {
+    if (saving) return;
+    setDrawerOpen(false);
+    setEditingEmployee(null);
+    setFormError(null);
   }
 
   async function handleFormSubmit(e) {
     e.preventDefault();
     setSaving(true);
     setFormError(null);
-    setFormSuccess(null);
 
     const payload = {
       employee_code: formState.employee_code.trim(),
@@ -170,43 +174,48 @@ export default function EmployeesPage() {
     try {
       if (editingEmployee) {
         await api.patch(`/employees/${editingEmployee.id}/`, payload);
-        setFormSuccess(`Updated employee ${payload.employee_code}.`);
-        setEditingEmployee(null);
-        setFormState(INITIAL_FORM);
+        toast.success(`Updated employee ${payload.employee_code}.`);
       } else {
         await api.post("/employees/", payload);
-        setFormSuccess(`Created employee ${payload.employee_code}.`);
-        setFormState(INITIAL_FORM);
+        toast.success(`Created employee ${payload.employee_code}.`);
       }
+      setDrawerOpen(false);
+      setEditingEmployee(null);
+      setFormState(INITIAL_FORM);
       await loadEmployees();
     } catch (err) {
       setFormError(
         extractApiError(
           err,
-          editingEmployee ? "Unable to update employee." : "Unable to create employee."
-        )
+          editingEmployee ? "Unable to update employee." : "Unable to create employee.",
+        ),
       );
     } finally {
       setSaving(false);
     }
   }
 
-  async function handleDeleteEmployee(emp) {
-    setBusyId(emp.id);
+  async function handleConfirmDelete() {
+    if (!deleteTarget) return;
+    setDeleting(true);
     setRowError(null);
-    setRowSuccess(null);
     try {
-      await api.delete(`/employees/${emp.id}/`);
-      setRowSuccess(`Deleted employee ${emp.employee_code} (${emp.name}).`);
-      if (editingEmployee?.id === emp.id) {
+      await api.delete(`/employees/${deleteTarget.id}/`);
+      toast.success(`Deleted employee ${deleteTarget.employee_code} (${deleteTarget.name}).`);
+      if (editingEmployee?.id === deleteTarget.id) {
+        setDrawerOpen(false);
         setEditingEmployee(null);
         setFormState(INITIAL_FORM);
       }
+      setDeleteTarget(null);
       await loadEmployees();
     } catch (err) {
-      setRowError(extractApiError(err, "Unable to delete employee."));
+      const msg = extractApiError(err, "Unable to delete employee.");
+      setRowError(msg);
+      toast.error(msg);
+      setDeleteTarget(null);
     } finally {
-      setBusyId(null);
+      setDeleting(false);
     }
   }
 
@@ -230,25 +239,55 @@ export default function EmployeesPage() {
           : "View your personal employee profile and employment details."
       }
       actions={
-        <button
-          type="button"
-          className="btn btn-secondary btn-sm"
-          onClick={handleRefresh}
-          disabled={isAdminOrHr ? employeesLoading : profileLoading}
-        >
-          Refresh
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={handleRefresh}
+            disabled={isAdminOrHr ? employeesLoading : profileLoading}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 disabled:opacity-55"
+          >
+            <RefreshCw
+              className={`h-3.5 w-3.5 ${(isAdminOrHr ? employeesLoading : profileLoading) ? "animate-spin" : ""}`}
+              aria-hidden="true"
+            />
+            <span className="hidden sm:inline">Refresh</span>
+          </button>
+          {isAdminOrHr && (
+            <button
+              type="button"
+              onClick={openCreateDrawer}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-teal-700 px-3 py-1.5 text-xs font-semibold text-white shadow-xs hover:bg-teal-800"
+            >
+              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Add Employee</span>
+            </button>
+          )}
+        </div>
       }
     >
       {!isAdminOrHr ? (
-        <section className="card">
-          <div className="card-header">
-            <div>
-              <h2 className="card-title">My Employee Profile</h2>
-              <p className="card-subtitle">Read-only employment record linked to your account.</p>
+        <section className="overflow-hidden rounded-xl border border-zinc-200/90 bg-white shadow-xs">
+          <div className="flex items-center justify-between gap-3 border-b border-zinc-200/80 px-5 py-4">
+            <div className="flex items-center gap-3">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-zinc-100 text-zinc-700 ring-1 ring-zinc-200/70">
+                <UserCheck className="h-4 w-4" aria-hidden="true" />
+              </div>
+              <div>
+                <h2 className="text-sm font-semibold tracking-tight text-zinc-950">
+                  My Employee Profile
+                </h2>
+                <p className="text-xs text-zinc-500">
+                  Read-only employment record linked to your account.
+                </p>
+              </div>
             </div>
             {profile?.status && (
-              <span className={`badge ${STATUS_BADGE_CLASS[profile.status] ?? "badge-neutral"}`}>
+              <span
+                className={`inline-flex items-center rounded-md px-2 py-0.5 text-[11px] font-semibold capitalize ring-1 ring-inset ${
+                  STATUS_BADGE_CLASS[profile.status] ??
+                  "bg-zinc-100 text-zinc-600 ring-zinc-200/70"
+                }`}
+              >
                 {profile.status}
               </span>
             )}
@@ -263,48 +302,65 @@ export default function EmployeesPage() {
             onRetry={loadMyProfile}
           >
             {profile && (
-              <div className="card-body">
-                <div className="key-value-list">
-                  <div className="kv-item">
-                    <span className="kv-label">Employee Code</span>
-                    <span className="kv-value font-mono">{profile.employee_code}</span>
+              <div className="space-y-5 p-5">
+                <div className="flex items-center gap-3.5 border-b border-zinc-100 pb-4">
+                  <Avatar name={profile.name} email={profile.email} size="lg" />
+                  <div>
+                    <div className="text-base font-semibold text-zinc-950">{profile.name}</div>
+                    <div className="text-xs text-zinc-500">
+                      {profile.designation || "Team Member"}
+                      {profile.department_name ? ` · ${profile.department_name}` : ""}
+                    </div>
                   </div>
-                  <div className="kv-item">
-                    <span className="kv-label">Full Name</span>
-                    <span className="kv-value">{profile.name}</span>
+                </div>
+
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                  <div className="rounded-lg border border-zinc-200/70 bg-zinc-50/60 p-3">
+                    <span className="block text-[11px] font-medium uppercase tracking-wider text-zinc-500">
+                      Employee Code
+                    </span>
+                    <span className="mt-1 block font-mono text-sm font-semibold text-zinc-950">
+                      {profile.employee_code}
+                    </span>
                   </div>
-                  <div className="kv-item">
-                    <span className="kv-label">Email</span>
-                    <span className="kv-value">{profile.email}</span>
+                  <div className="rounded-lg border border-zinc-200/70 bg-zinc-50/60 p-3">
+                    <span className="block text-[11px] font-medium uppercase tracking-wider text-zinc-500">
+                      Email
+                    </span>
+                    <span className="mt-1 block truncate text-sm font-medium text-zinc-900">
+                      {profile.email}
+                    </span>
                   </div>
-                  <div className="kv-item">
-                    <span className="kv-label">Phone</span>
-                    <span className="kv-value font-mono">{profile.phone || "—"}</span>
+                  <div className="rounded-lg border border-zinc-200/70 bg-zinc-50/60 p-3">
+                    <span className="block text-[11px] font-medium uppercase tracking-wider text-zinc-500">
+                      Phone
+                    </span>
+                    <span className="mt-1 block font-mono text-sm font-medium text-zinc-900">
+                      {profile.phone || "—"}
+                    </span>
                   </div>
-                  <div className="kv-item">
-                    <span className="kv-label">Department</span>
-                    <span className="kv-value">{profile.department_name || "—"}</span>
+                  <div className="rounded-lg border border-zinc-200/70 bg-zinc-50/60 p-3">
+                    <span className="block text-[11px] font-medium uppercase tracking-wider text-zinc-500">
+                      Department
+                    </span>
+                    <span className="mt-1 block text-sm font-medium text-zinc-900">
+                      {profile.department_name || "—"}
+                    </span>
                   </div>
-                  <div className="kv-item">
-                    <span className="kv-label">Designation</span>
-                    <span className="kv-value">{profile.designation || "—"}</span>
+                  <div className="rounded-lg border border-zinc-200/70 bg-zinc-50/60 p-3">
+                    <span className="block text-[11px] font-medium uppercase tracking-wider text-zinc-500">
+                      Date of Joining
+                    </span>
+                    <span className="mt-1 block font-mono text-sm font-medium text-zinc-900">
+                      {profile.date_of_joining}
+                    </span>
                   </div>
-                  <div className="kv-item">
-                    <span className="kv-label">Date of Joining</span>
-                    <span className="kv-value font-mono">{profile.date_of_joining}</span>
-                  </div>
-                  <div className="kv-item">
-                    <span className="kv-label">Base Salary</span>
-                    <span className="kv-value font-mono">${formatMoney(profile.salary)}</span>
-                  </div>
-                  <div className="kv-item">
-                    <span className="kv-label">Status</span>
-                    <span className="kv-value">
-                      <span
-                        className={`badge ${STATUS_BADGE_CLASS[profile.status] ?? "badge-neutral"}`}
-                      >
-                        {profile.status}
-                      </span>
+                  <div className="rounded-lg border border-zinc-200/70 bg-zinc-50/60 p-3">
+                    <span className="block text-[11px] font-medium uppercase tracking-wider text-zinc-500">
+                      Base Salary
+                    </span>
+                    <span className="mt-1 block font-mono text-sm font-semibold text-zinc-950">
+                      ${formatMoney(profile.salary)}
                     </span>
                   </div>
                 </div>
@@ -313,257 +369,49 @@ export default function EmployeesPage() {
           </DataState>
         </section>
       ) : (
-        <div className="dashboard-stack">
-          <section className="card">
-            <div className="card-header">
+        <div className="space-y-5">
+          <section className="overflow-hidden rounded-xl border border-zinc-200/90 bg-white shadow-xs">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-200/80 px-5 py-4">
               <div>
-                <h2 className="card-title">
-                  {editingEmployee
-                    ? `Edit Employee (${editingEmployee.employee_code})`
-                    : "Add Employee"}
+                <h2 className="text-sm font-semibold tracking-tight text-zinc-950">
+                  Employee Directory
                 </h2>
-                <p className="card-subtitle">
-                  {editingEmployee
-                    ? "Update employee profile, department, salary, or status."
-                    : "Create a new employee profile in the directory."}
-                </p>
-              </div>
-              {editingEmployee && (
-                <button
-                  type="button"
-                  className="btn btn-secondary btn-sm"
-                  onClick={startCreateMode}
-                  disabled={saving}
-                >
-                  Cancel Edit
-                </button>
-              )}
-            </div>
-
-            <div className="card-body">
-              <form className="form-stack" onSubmit={handleFormSubmit}>
-                {formError && (
-                  <div className="alert alert-error" role="alert">
-                    {formError}
-                  </div>
-                )}
-                {formSuccess && (
-                  <div className="alert alert-success" role="status">
-                    {formSuccess}
-                  </div>
-                )}
-
-                <div className="form-grid">
-                  <div className="form-field">
-                    <label className="form-label" htmlFor="emp-code">
-                      Employee Code
-                    </label>
-                    <input
-                      id="emp-code"
-                      className="form-input font-mono"
-                      type="text"
-                      maxLength={20}
-                      placeholder="e.g. EMP-001"
-                      value={formState.employee_code}
-                      onChange={(e) =>
-                        setFormState((prev) => ({ ...prev, employee_code: e.target.value }))
-                      }
-                      required
-                      disabled={saving}
-                    />
-                  </div>
-
-                  <div className="form-field">
-                    <label className="form-label" htmlFor="emp-name">
-                      Full Name
-                    </label>
-                    <input
-                      id="emp-name"
-                      className="form-input"
-                      type="text"
-                      maxLength={150}
-                      value={formState.name}
-                      onChange={(e) => setFormState((prev) => ({ ...prev, name: e.target.value }))}
-                      required
-                      disabled={saving}
-                    />
-                  </div>
-
-                  <div className="form-field">
-                    <label className="form-label" htmlFor="emp-email">
-                      Email
-                    </label>
-                    <input
-                      id="emp-email"
-                      className="form-input"
-                      type="email"
-                      value={formState.email}
-                      onChange={(e) => setFormState((prev) => ({ ...prev, email: e.target.value }))}
-                      required
-                      disabled={saving}
-                    />
-                  </div>
-
-                  <div className="form-field">
-                    <label className="form-label" htmlFor="emp-phone">
-                      Phone
-                    </label>
-                    <input
-                      id="emp-phone"
-                      className="form-input font-mono"
-                      type="text"
-                      maxLength={20}
-                      value={formState.phone}
-                      onChange={(e) => setFormState((prev) => ({ ...prev, phone: e.target.value }))}
-                      disabled={saving}
-                    />
-                  </div>
-
-                  <div className="form-field">
-                    <label className="form-label" htmlFor="emp-department">
-                      Department
-                    </label>
-                    <select
-                      id="emp-department"
-                      className="form-input"
-                      value={formState.department}
-                      onChange={(e) =>
-                        setFormState((prev) => ({ ...prev, department: e.target.value }))
-                      }
-                      disabled={saving}
-                    >
-                      <option value="">No department</option>
-                      {departments.map((dept) => (
-                        <option key={dept.id} value={String(dept.id)}>
-                          {dept.name}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div className="form-field">
-                    <label className="form-label" htmlFor="emp-designation">
-                      Designation
-                    </label>
-                    <input
-                      id="emp-designation"
-                      className="form-input"
-                      type="text"
-                      maxLength={100}
-                      value={formState.designation}
-                      onChange={(e) =>
-                        setFormState((prev) => ({ ...prev, designation: e.target.value }))
-                      }
-                      disabled={saving}
-                    />
-                  </div>
-
-                  <div className="form-field">
-                    <label className="form-label" htmlFor="emp-doj">
-                      Date of Joining
-                    </label>
-                    <input
-                      id="emp-doj"
-                      className="form-input"
-                      type="date"
-                      value={formState.date_of_joining}
-                      onChange={(e) =>
-                        setFormState((prev) => ({ ...prev, date_of_joining: e.target.value }))
-                      }
-                      required
-                      disabled={saving}
-                    />
-                  </div>
-
-                  <div className="form-field">
-                    <label className="form-label" htmlFor="emp-salary">
-                      Salary
-                    </label>
-                    <input
-                      id="emp-salary"
-                      className="form-input font-mono"
-                      type="number"
-                      min="0"
-                      step="0.01"
-                      value={formState.salary}
-                      onChange={(e) =>
-                        setFormState((prev) => ({ ...prev, salary: e.target.value }))
-                      }
-                      required
-                      disabled={saving}
-                    />
-                  </div>
-
-                  <div className="form-field">
-                    <label className="form-label" htmlFor="emp-status">
-                      Status
-                    </label>
-                    <select
-                      id="emp-status"
-                      className="form-input"
-                      value={formState.status}
-                      onChange={(e) =>
-                        setFormState((prev) => ({ ...prev, status: e.target.value }))
-                      }
-                      disabled={saving}
-                    >
-                      <option value="active">Active</option>
-                      <option value="inactive">Inactive</option>
-                    </select>
-                  </div>
-                </div>
-
-                <div className="btn-group">
-                  <button type="submit" className="btn btn-primary" disabled={saving}>
-                    {saving
-                      ? "Saving…"
-                      : editingEmployee
-                        ? "Save Changes"
-                        : "Create Employee"}
-                  </button>
-                  {editingEmployee && (
-                    <button
-                      type="button"
-                      className="btn btn-secondary"
-                      onClick={startCreateMode}
-                      disabled={saving}
-                    >
-                      Cancel
-                    </button>
-                  )}
-                </div>
-              </form>
-            </div>
-          </section>
-
-          <section className="card">
-            <div className="card-header">
-              <div>
-                <h2 className="card-title">Employee Directory</h2>
-                <p className="card-subtitle">
+                <p className="mt-0.5 text-xs text-zinc-500">
                   Search by code, name, or email, and filter by department or status.
                 </p>
               </div>
+              <span className="rounded-md bg-zinc-100 px-2 py-1 font-mono text-xs font-medium text-zinc-600">
+                {employees.length} {employees.length === 1 ? "record" : "records"}
+              </span>
             </div>
 
-            <div className="card-body" style={{ borderBottom: "1px solid var(--border)" }}>
-              <div className="filter-bar">
-                <div className="form-field">
-                  <label className="form-label" htmlFor="emp-search">
+            <div className="border-b border-zinc-200/80 bg-zinc-50/50 px-5 py-3.5">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                <div className="space-y-1">
+                  <label className="block text-xs font-medium text-zinc-600" htmlFor="emp-search">
                     Search
                   </label>
-                  <input
-                    id="emp-search"
-                    className="form-input"
-                    type="search"
-                    placeholder="Code, name, or email…"
-                    value={searchFilter}
-                    onChange={(e) => setSearchFilter(e.target.value)}
-                  />
+                  <div className="relative">
+                    <Search
+                      className="pointer-events-none absolute top-2.5 left-3 h-3.5 w-3.5 text-zinc-400"
+                      aria-hidden="true"
+                    />
+                    <input
+                      id="emp-search"
+                      className="form-input pl-8"
+                      type="search"
+                      placeholder="Code, name, or email…"
+                      value={searchFilter}
+                      onChange={(e) => setSearchFilter(e.target.value)}
+                    />
+                  </div>
                 </div>
 
-                <div className="form-field">
-                  <label className="form-label" htmlFor="emp-filter-department">
+                <div className="space-y-1">
+                  <label
+                    className="block text-xs font-medium text-zinc-600"
+                    htmlFor="emp-filter-department"
+                  >
                     Department
                   </label>
                   <select
@@ -581,8 +429,11 @@ export default function EmployeesPage() {
                   </select>
                 </div>
 
-                <div className="form-field">
-                  <label className="form-label" htmlFor="emp-filter-status">
+                <div className="space-y-1">
+                  <label
+                    className="block text-xs font-medium text-zinc-600"
+                    htmlFor="emp-filter-status"
+                  >
                     Status
                   </label>
                   <select
@@ -598,33 +449,33 @@ export default function EmployeesPage() {
                 </div>
 
                 {hasFilters && (
-                  <button
-                    type="button"
-                    className="btn btn-secondary btn-sm"
-                    onClick={() => {
-                      setSearchFilter("");
-                      setDepartmentFilter("");
-                      setStatusFilter("");
-                    }}
-                  >
-                    Clear filters
-                  </button>
+                  <div className="flex items-end">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSearchFilter("");
+                        setDepartmentFilter("");
+                        setStatusFilter("");
+                      }}
+                      className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-zinc-300 bg-white px-3 py-2 text-xs font-medium text-zinc-700 hover:bg-zinc-50 sm:w-auto"
+                    >
+                      <X className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>Clear filters</span>
+                    </button>
+                  </div>
                 )}
               </div>
             </div>
 
-            {(rowError || rowSuccess) && (
-              <div className="card-body" style={{ paddingBottom: 0 }}>
-                {rowError && (
-                  <div className="alert alert-error" role="alert">
-                    {rowError}
-                  </div>
-                )}
-                {rowSuccess && (
-                  <div className="alert alert-success" role="status">
-                    {rowSuccess}
-                  </div>
-                )}
+            {rowError && (
+              <div className="border-b border-zinc-100 px-5 py-3">
+                <div
+                  className="flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-700"
+                  role="alert"
+                >
+                  <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>{rowError}</span>
+                </div>
               </div>
             )}
 
@@ -636,74 +487,337 @@ export default function EmployeesPage() {
               emptyMessage={
                 hasFilters
                   ? "No employees match your current search or filter criteria."
-                  : "Create an employee record above to populate the directory."
+                  : "Click Add Employee to create the first employee record."
               }
               onRetry={loadEmployees}
             >
-              <div className="table-wrap">
-                <table className="ems-table">
-                  <thead>
-                    <tr>
-                      <th>Code</th>
-                      <th>Name</th>
-                      <th>Email</th>
-                      <th>Department</th>
-                      <th>Designation</th>
-                      <th>Joined</th>
-                      <th>Salary</th>
-                      <th>Status</th>
-                      <th>Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {employees.map((emp) => {
-                      const isBusy = busyId === emp.id;
-                      return (
-                        <tr key={emp.id}>
-                          <td className="font-mono">{emp.employee_code}</td>
-                          <td style={{ fontWeight: 600 }}>{emp.name}</td>
-                          <td>{emp.email}</td>
-                          <td>{emp.department_name || "—"}</td>
-                          <td>{emp.designation || "—"}</td>
-                          <td className="font-mono">{emp.date_of_joining}</td>
-                          <td className="font-mono">${formatMoney(emp.salary)}</td>
-                          <td>
-                            <span
-                              className={`badge ${STATUS_BADGE_CLASS[emp.status] ?? "badge-neutral"}`}
-                            >
-                              {emp.status}
-                            </span>
-                          </td>
-                          <td>
-                            <div className="btn-group">
-                              <button
-                                type="button"
-                                className="btn btn-secondary btn-sm"
-                                disabled={isBusy}
-                                onClick={() => startEditEmployee(emp)}
-                              >
-                                Edit
-                              </button>
-                              {isAdmin && (
-                                <button
-                                  type="button"
-                                  className="btn btn-danger btn-sm"
-                                  disabled={isBusy}
-                                  onClick={() => handleDeleteEmployee(emp)}
-                                >
-                                  {isBusy ? "Deleting…" : "Delete"}
-                                </button>
-                              )}
+              <table className="block w-full text-left text-[13px] md:table">
+                <thead className="hidden border-b border-zinc-200/80 bg-zinc-50/80 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 md:table-header-group">
+                  <tr>
+                    <th className="px-5 py-3">Employee</th>
+                    <th className="px-5 py-3">Department</th>
+                    <th className="px-5 py-3">Designation</th>
+                    <th className="px-5 py-3">Joined</th>
+                    <th className="px-5 py-3">Salary</th>
+                    <th className="px-5 py-3">Status</th>
+                    <th className="px-5 py-3 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="block divide-y divide-zinc-200 md:table-row-group md:divide-zinc-100">
+                  {employees.map((emp) => (
+                    <tr
+                      key={emp.id}
+                      className="block space-y-2 p-4 transition-colors hover:bg-zinc-50/70 md:table-row md:space-y-0 md:p-0"
+                    >
+                      <td className="block pb-1 md:table-cell md:px-5 md:py-3">
+                        <div className="flex items-center gap-3">
+                          <Avatar name={emp.name} email={emp.email} size="md" />
+                          <div className="min-w-0">
+                            <div className="truncate font-semibold text-zinc-950">{emp.name}</div>
+                            <div className="truncate text-xs text-zinc-500">
+                              <span className="font-mono text-zinc-600">{emp.employee_code}</span>
+                              {emp.email ? ` · ${emp.email}` : ""}
                             </div>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
+                          </div>
+                        </div>
+                      </td>
+                      <td className="flex items-center justify-between gap-3 py-0.5 text-zinc-700 md:table-cell md:px-5 md:py-3">
+                        <span className="text-[11px] font-medium uppercase tracking-wider text-zinc-400 md:hidden">
+                          Department
+                        </span>
+                        <span>{emp.department_name || "—"}</span>
+                      </td>
+                      <td className="flex items-center justify-between gap-3 py-0.5 text-zinc-600 md:table-cell md:px-5 md:py-3">
+                        <span className="text-[11px] font-medium uppercase tracking-wider text-zinc-400 md:hidden">
+                          Designation
+                        </span>
+                        <span>{emp.designation || "—"}</span>
+                      </td>
+                      <td className="flex items-center justify-between gap-3 py-0.5 font-mono text-xs text-zinc-600 md:table-cell md:px-5 md:py-3">
+                        <span className="font-sans text-[11px] font-medium uppercase tracking-wider text-zinc-400 md:hidden">
+                          Joined
+                        </span>
+                        <span>{emp.date_of_joining}</span>
+                      </td>
+                      <td className="flex items-center justify-between gap-3 py-0.5 font-mono font-medium text-zinc-900 md:table-cell md:px-5 md:py-3">
+                        <span className="font-sans text-[11px] font-medium uppercase tracking-wider text-zinc-400 md:hidden">
+                          Salary
+                        </span>
+                        <span>${formatMoney(emp.salary)}</span>
+                      </td>
+                      <td className="flex items-center justify-between gap-3 py-0.5 md:table-cell md:px-5 md:py-3">
+                        <span className="text-[11px] font-medium uppercase tracking-wider text-zinc-400 md:hidden">
+                          Status
+                        </span>
+                        <span
+                          className={`inline-flex items-center rounded-md px-2 py-0.5 text-[11px] font-semibold capitalize ring-1 ring-inset ${
+                            STATUS_BADGE_CLASS[emp.status] ??
+                            "bg-zinc-100 text-zinc-600 ring-zinc-200/70"
+                          }`}
+                        >
+                          {emp.status}
+                        </span>
+                      </td>
+                      <td className="flex items-center justify-end gap-2 border-t border-zinc-100 pt-2.5 md:table-cell md:border-t-0 md:px-5 md:py-3 md:text-right">
+                        <div className="inline-flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            disabled={deleting}
+                            onClick={() => openEditDrawer(emp)}
+                            className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 disabled:opacity-50"
+                          >
+                            <Pencil className="h-3 w-3" aria-hidden="true" />
+                            <span>Edit</span>
+                          </button>
+                          {isAdmin && (
+                            <button
+                              type="button"
+                              disabled={deleting}
+                              onClick={() => setDeleteTarget(emp)}
+                              className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-2.5 py-1.5 text-xs font-medium text-red-700 hover:bg-red-100 disabled:opacity-50"
+                            >
+                              <Trash2 className="h-3 w-3" aria-hidden="true" />
+                              <span>Delete</span>
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </DataState>
           </section>
+
+          <SlideOverDrawer
+            open={drawerOpen}
+            onClose={closeDrawer}
+            title={
+              editingEmployee
+                ? `Edit Employee (${editingEmployee.employee_code})`
+                : "Add Employee"
+            }
+            subtitle={
+              editingEmployee
+                ? "Update employee profile, department, salary, or status."
+                : "Create a new employee profile in the directory."
+            }
+          >
+            <form className="space-y-4" onSubmit={handleFormSubmit}>
+              {formError && (
+                <div
+                  className="flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2.5 text-xs font-medium text-red-700"
+                  role="alert"
+                >
+                  <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>{formError}</span>
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+                <div className="space-y-1">
+                  <label className="block text-xs font-medium text-zinc-700" htmlFor="emp-code">
+                    Employee Code
+                  </label>
+                  <input
+                    id="emp-code"
+                    className="form-input font-mono"
+                    type="text"
+                    maxLength={20}
+                    placeholder="e.g. EMP-001"
+                    value={formState.employee_code}
+                    onChange={(e) =>
+                      setFormState((prev) => ({ ...prev, employee_code: e.target.value }))
+                    }
+                    required
+                    disabled={saving}
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <label className="block text-xs font-medium text-zinc-700" htmlFor="emp-status">
+                    Status
+                  </label>
+                  <select
+                    id="emp-status"
+                    className="form-input"
+                    value={formState.status}
+                    onChange={(e) =>
+                      setFormState((prev) => ({ ...prev, status: e.target.value }))
+                    }
+                    disabled={saving}
+                  >
+                    <option value="active">Active</option>
+                    <option value="inactive">Inactive</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="space-y-1">
+                <label className="block text-xs font-medium text-zinc-700" htmlFor="emp-name">
+                  Full Name
+                </label>
+                <input
+                  id="emp-name"
+                  className="form-input"
+                  type="text"
+                  maxLength={150}
+                  value={formState.name}
+                  onChange={(e) => setFormState((prev) => ({ ...prev, name: e.target.value }))}
+                  required
+                  disabled={saving}
+                />
+              </div>
+
+              <div className="space-y-1">
+                <label className="block text-xs font-medium text-zinc-700" htmlFor="emp-email">
+                  Email
+                </label>
+                <input
+                  id="emp-email"
+                  className="form-input"
+                  type="email"
+                  value={formState.email}
+                  onChange={(e) => setFormState((prev) => ({ ...prev, email: e.target.value }))}
+                  required
+                  disabled={saving}
+                />
+              </div>
+
+              <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+                <div className="space-y-1">
+                  <label className="block text-xs font-medium text-zinc-700" htmlFor="emp-phone">
+                    Phone
+                  </label>
+                  <input
+                    id="emp-phone"
+                    className="form-input font-mono"
+                    type="text"
+                    maxLength={20}
+                    value={formState.phone}
+                    onChange={(e) => setFormState((prev) => ({ ...prev, phone: e.target.value }))}
+                    disabled={saving}
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <label
+                    className="block text-xs font-medium text-zinc-700"
+                    htmlFor="emp-department"
+                  >
+                    Department
+                  </label>
+                  <select
+                    id="emp-department"
+                    className="form-input"
+                    value={formState.department}
+                    onChange={(e) =>
+                      setFormState((prev) => ({ ...prev, department: e.target.value }))
+                    }
+                    disabled={saving}
+                  >
+                    <option value="">No department</option>
+                    {departments.map((dept) => (
+                      <option key={dept.id} value={String(dept.id)}>
+                        {dept.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div className="space-y-1">
+                <label
+                  className="block text-xs font-medium text-zinc-700"
+                  htmlFor="emp-designation"
+                >
+                  Designation
+                </label>
+                <input
+                  id="emp-designation"
+                  className="form-input"
+                  type="text"
+                  maxLength={100}
+                  value={formState.designation}
+                  onChange={(e) =>
+                    setFormState((prev) => ({ ...prev, designation: e.target.value }))
+                  }
+                  disabled={saving}
+                />
+              </div>
+
+              <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+                <div className="space-y-1">
+                  <label className="block text-xs font-medium text-zinc-700" htmlFor="emp-doj">
+                    Date of Joining
+                  </label>
+                  <input
+                    id="emp-doj"
+                    className="form-input"
+                    type="date"
+                    value={formState.date_of_joining}
+                    onChange={(e) =>
+                      setFormState((prev) => ({ ...prev, date_of_joining: e.target.value }))
+                    }
+                    required
+                    disabled={saving}
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <label className="block text-xs font-medium text-zinc-700" htmlFor="emp-salary">
+                    Salary
+                  </label>
+                  <input
+                    id="emp-salary"
+                    className="form-input font-mono"
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={formState.salary}
+                    onChange={(e) => setFormState((prev) => ({ ...prev, salary: e.target.value }))}
+                    required
+                    disabled={saving}
+                  />
+                </div>
+              </div>
+
+              <div className="flex items-center justify-end gap-2 border-t border-zinc-200 pt-4">
+                <button
+                  type="button"
+                  onClick={closeDrawer}
+                  disabled={saving}
+                  className="rounded-lg border border-zinc-300 bg-white px-3.5 py-2 text-xs font-medium text-zinc-700 hover:bg-zinc-50 disabled:opacity-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={saving}
+                  className="rounded-lg bg-teal-700 px-3.5 py-2 text-xs font-semibold text-white hover:bg-teal-800 disabled:opacity-55"
+                >
+                  {saving ? "Saving…" : editingEmployee ? "Save Changes" : "Create Employee"}
+                </button>
+              </div>
+            </form>
+          </SlideOverDrawer>
+
+          <ConfirmDialog
+            open={Boolean(deleteTarget)}
+            danger
+            loading={deleting}
+            title="Delete employee?"
+            description={
+              deleteTarget
+                ? `This will permanently remove ${deleteTarget.name} (${deleteTarget.employee_code}) from the directory.`
+                : ""
+            }
+            confirmLabel="Confirm Delete"
+            onClose={() => {
+              if (!deleting) setDeleteTarget(null);
+            }}
+            onConfirm={handleConfirmDelete}
+          />
         </div>
       )}
     </DashboardLayout>

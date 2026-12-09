@@ -1,6 +1,7 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { ToastProvider } from "../components/ui/ToastProvider";
 import api from "../services/api";
 import UsersPage from "./UsersPage";
 
@@ -44,6 +45,16 @@ const EMPLOYEE_ROW = {
   date_joined: "2025-02-01T00:00:00Z",
 };
 
+function renderUsersPage() {
+  return render(
+    <ToastProvider defaultDuration={0}>
+      <MemoryRouter initialEntries={["/users"]}>
+        <UsersPage />
+      </MemoryRouter>
+    </ToastProvider>,
+  );
+}
+
 describe("UsersPage", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -75,11 +86,7 @@ describe("UsersPage", () => {
   });
 
   it("disables self role-change and self deactivation on the current admin row", async () => {
-    render(
-      <MemoryRouter initialEntries={["/users"]}>
-        <UsersPage />
-      </MemoryRouter>,
-    );
+    renderUsersPage();
 
     await waitFor(() => {
       expect(screen.getByText("ada@ems.local")).toBeInTheDocument();
@@ -94,38 +101,37 @@ describe("UsersPage", () => {
     expect(deactivateButtons[1]).not.toBeDisabled();
   });
 
-  it("creates a new user via POST /auth/users/", async () => {
+  it("creates a new user via SlideOverDrawer and POST /auth/users/", async () => {
     api.post.mockResolvedValueOnce({ data: { id: 3, email: "hr2@ems.local", role: "hr" } });
 
-    render(
-      <MemoryRouter initialEntries={["/users"]}>
-        <UsersPage />
-      </MemoryRouter>,
-    );
+    renderUsersPage();
 
     await waitFor(() => {
-      expect(screen.getByText("Create User Account")).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Create User" })).toBeInTheDocument();
     });
 
-    fireEvent.change(screen.getByLabelText("Email"), {
+    fireEvent.click(screen.getByRole("button", { name: "Create User" }));
+    const drawer = screen.getByRole("dialog", { name: "Create User Account" });
+
+    fireEvent.change(within(drawer).getByLabelText("Email"), {
       target: { value: "hr2@ems.local" },
     });
-    fireEvent.change(screen.getByLabelText("Username"), {
+    fireEvent.change(within(drawer).getByLabelText("Username"), {
       target: { value: "hr2" },
     });
-    fireEvent.change(screen.getByLabelText("Password"), {
+    fireEvent.change(within(drawer).getByLabelText("Password"), {
       target: { value: "StrongPass#123" },
     });
-    fireEvent.change(screen.getByLabelText("First Name"), {
+    fireEvent.change(within(drawer).getByLabelText("First Name"), {
       target: { value: "Hannah" },
     });
-    fireEvent.change(screen.getByLabelText("Last Name"), {
+    fireEvent.change(within(drawer).getByLabelText("Last Name"), {
       target: { value: "Reid" },
     });
-    fireEvent.change(screen.getAllByLabelText("Role")[0], {
+    fireEvent.change(within(drawer).getByLabelText("Role"), {
       target: { value: "hr" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Create User" }));
+    fireEvent.click(within(drawer).getByRole("button", { name: "Save User" }));
 
     await waitFor(() => {
       expect(api.post).toHaveBeenCalledWith("/auth/users/", {
@@ -143,11 +149,7 @@ describe("UsersPage", () => {
   it("updates another user's role and active status via PATCH /auth/users/{id}/", async () => {
     api.patch.mockResolvedValue({ data: { ...EMPLOYEE_ROW, role: "hr" } });
 
-    render(
-      <MemoryRouter initialEntries={["/users"]}>
-        <UsersPage />
-      </MemoryRouter>,
-    );
+    renderUsersPage();
 
     await waitFor(() => {
       expect(screen.getByLabelText("Role for ada@ems.local")).toBeInTheDocument();
