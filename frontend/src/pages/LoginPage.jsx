@@ -15,6 +15,12 @@ const HIGHLIGHTS = [
   "Full audit trail with instant CSV & PDF exports",
 ];
 
+const DEMO_ACCOUNTS = [
+  { role: "Admin", email: "admin@ems.local", password: "DemoPassword#2026" },
+  { role: "HR", email: "hr@ems.local", password: "DemoPassword#2026" },
+  { role: "Employee", email: "employee@ems.local", password: "DemoPassword#2026" },
+];
+
 export default function LoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -22,6 +28,13 @@ export default function LoginPage() {
   const [error, setError] = useState(null);
   const { user, loading, login } = useAuth();
   const navigate = useNavigate();
+  const isDemoMode = import.meta.env.VITE_DEMO_MODE === "true";
+
+  function handleDemoFill(account) {
+    setEmail(account.email);
+    setPassword(account.password);
+    setError(null);
+  }
 
   if (loading) {
     return (
@@ -173,6 +186,33 @@ export default function LoginPage() {
               </button>
             </form>
           </div>
+
+          {isDemoMode && (
+            <div className="rounded-xl border border-zinc-200/90 bg-white/80 p-4 shadow-xs">
+              <div className="mb-2.5 flex items-center justify-between">
+                <span className="text-xs font-semibold text-zinc-900">Demo Accounts</span>
+                <span className="text-[11px] text-zinc-400">One-click fill</span>
+              </div>
+              <div className="grid grid-cols-3 gap-2">
+                {DEMO_ACCOUNTS.map((account) => (
+                  <button
+                    key={account.role}
+                    type="button"
+                    onClick={() => handleDemoFill(account)}
+                    disabled={submitting}
+                    className="rounded-lg border border-zinc-200 bg-zinc-50 px-2.5 py-2 text-center transition-colors hover:border-teal-300 hover:bg-teal-50/50 disabled:opacity-55"
+                  >
+                    <span className="block text-xs font-semibold text-zinc-900">
+                      {account.role}
+                    </span>
+                    <span className="mt-0.5 block truncate font-mono text-[10px] text-zinc-500">
+                      {account.email}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       </div>
     </div>

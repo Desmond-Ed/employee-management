@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import LoginPage from "./LoginPage";
 
 const mockUseAuth = vi.fn();
@@ -12,6 +12,10 @@ vi.mock("../hooks/useAuth", () => ({
 describe("LoginPage", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
   });
 
   it("submits credentials and redirects to the user's role home", async () => {
@@ -81,5 +85,44 @@ describe("LoginPage", () => {
     );
 
     expect(screen.getByText("Admin Dashboard Home")).toBeInTheDocument();
+  });
+
+  it("hides demo quick-fill buttons when VITE_DEMO_MODE is not true", () => {
+    vi.stubEnv("VITE_DEMO_MODE", "false");
+    mockUseAuth.mockReturnValue({ user: null, loading: false, login: vi.fn() });
+
+    render(
+      <MemoryRouter initialEntries={["/login"]}>
+        <LoginPage />
+      </MemoryRouter>,
+    );
+
+    expect(screen.queryByText("Demo Accounts")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Admin/i })).not.toBeInTheDocument();
+  });
+
+  it("populates email and password when clicking a demo account button under VITE_DEMO_MODE=true", () => {
+    vi.stubEnv("VITE_DEMO_MODE", "true");
+    mockUseAuth.mockReturnValue({ user: null, loading: false, login: vi.fn() });
+
+    render(
+      <MemoryRouter initialEntries={["/login"]}>
+        <LoginPage />
+      </MemoryRouter>,
+    );
+
+    expect(screen.getByText("Demo Accounts")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /HR/i }));
+    expect(screen.getByLabelText("Email")).toHaveValue("hr@ems.local");
+    expect(screen.getByLabelText("Password")).toHaveValue("DemoPassword#2026");
+
+    fireEvent.click(screen.getByRole("button", { name: /Employee/i }));
+    expect(screen.getByLabelText("Email")).toHaveValue("employee@ems.local");
+    expect(screen.getByLabelText("Password")).toHaveValue("DemoPassword#2026");
+
+    fireEvent.click(screen.getByRole("button", { name: /Admin/i }));
+    expect(screen.getByLabelText("Email")).toHaveValue("admin@ems.local");
+    expect(screen.getByLabelText("Password")).toHaveValue("DemoPassword#2026");
   });
 });
