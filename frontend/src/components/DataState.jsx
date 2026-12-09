@@ -1,3 +1,6 @@
+import { AlertCircle, Inbox, RefreshCw } from "lucide-react";
+import { SkeletonRows } from "./ui/Skeleton";
+
 export default function DataState({
   loading,
   error,
@@ -9,21 +12,29 @@ export default function DataState({
 }) {
   if (loading) {
     return (
-      <div className="data-state" role="status" aria-live="polite">
-        <div className="spinner" aria-hidden="true" />
-        <p className="data-state-message">Loading…</p>
+      <div role="status" aria-live="polite">
+        <SkeletonRows rows={3} />
+        <p className="sr-only">Loading…</p>
       </div>
     );
   }
 
   if (error) {
     return (
-      <div className="data-state" role="alert">
-        <p className="data-state-title">Something went wrong</p>
-        <p className="data-state-message">{error}</p>
+      <div className="flex flex-col items-center justify-center gap-2.5 px-6 py-10 text-center" role="alert">
+        <div className="flex h-10 w-10 items-center justify-center rounded-full bg-red-50 text-red-600 ring-1 ring-red-200/70">
+          <AlertCircle className="h-5 w-5" aria-hidden="true" />
+        </div>
+        <p className="text-sm font-semibold text-zinc-900">Something went wrong</p>
+        <p className="max-w-md text-xs text-zinc-500">{error}</p>
         {onRetry && (
-          <button type="button" className="btn btn-secondary btn-sm" onClick={onRetry}>
-            Retry
+          <button
+            type="button"
+            onClick={onRetry}
+            className="mt-1 inline-flex items-center gap-1.5 rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50"
+          >
+            <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Retry</span>
           </button>
         )}
       </div>
@@ -32,9 +43,12 @@ export default function DataState({
 
   if (isEmpty) {
     return (
-      <div className="data-state">
-        <p className="data-state-title">{emptyTitle}</p>
-        <p className="data-state-message">{emptyMessage}</p>
+      <div className="flex flex-col items-center justify-center gap-2 px-6 py-10 text-center">
+        <div className="flex h-10 w-10 items-center justify-center rounded-full bg-zinc-100 text-zinc-400">
+          <Inbox className="h-5 w-5" aria-hidden="true" />
+        </div>
+        <p className="text-sm font-semibold text-zinc-900">{emptyTitle}</p>
+        <p className="max-w-md text-xs text-zinc-500">{emptyMessage}</p>
       </div>
     );
   }
