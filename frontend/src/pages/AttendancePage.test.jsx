@@ -98,6 +98,7 @@ describe("AttendancePage", () => {
       });
     });
     expect(screen.getByRole("status")).toHaveTextContent("Checked in for today.");
+    expect(screen.getByLabelText("Live attendance timer")).toHaveTextContent("Checked In");
   });
 
   it("loads daily records for HR role and switches to Monthly Summary report", async () => {
