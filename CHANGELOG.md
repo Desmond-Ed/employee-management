@@ -2,6 +2,12 @@
 
 All notable changes to the Employee Management System are tracked here by delivery phase.
 
+## Phase 20 — Enterprise SaaS UI/UX Overhaul (Light Indigo Shell, `⌘K`, Bento Analytics, 5-Tab Dossier, Leave Gantt, PDF Previewer & Forensic Diff)
+- **Phase 20A (Backend Addons & Shell):** Added Admin/HR executive dashboard addons (`department_headcount`, `who_is_out_today`, `pending_approvals`), Leave `?start_date=&end_date=` overlap filter, Payroll `is_flagged`/`flag_reason` + `?inline=1` PDF disposition, Forensic Audit `actor_role`/`previous_state`/`new_state`/`changed_fields`, modular `.agents/rules/ui-ux-overhaul.md`, `recharts`/`cmdk`/`clsx`/`tailwind-merge`, Light White Sidebar + Indigo accent, and role-scoped `⌘K` `CommandPalette`.
+- **Phase 20B (Bento Dashboard & Dossier):** Upgraded `OrgSummaryCards` with Recharts sparklines, built `ExecutiveBentoGrid` (Recharts Department Headcount donut, live Pending Leave Approvals with `ConfirmDialog`, Who Is Out Today strip), compact `ReportExportCard`, and upgraded `EmployeesPage` into the Personnel Ledger with Table/Grid toggle, Department/Status filter chips, and 5-tab `EmployeeDossierDrawer`.
+- **Phase 20C (Leave Gantt & Payroll Preview):** Added circular `ProgressRing` leave balance cards, live Check-In timer pill on `AttendancePage`, 14-day `TeamAvailabilityGantt` with amber department overlap alerts, 3-step `PayrollPage` batch stepper, `All`/`Flagged` anomaly filter pills, and split-screen `PayslipPreviewPane` streaming ReportLab PDFs via `usePdfBlob`.
+- **Phase 20D (Forensic Diff, Cycle Tracker & Code-Splitting):** Upgraded `AuditLogPage` with semantic action filter pills and side-by-side rose/emerald JSON diff viewer, added the `Performance Review Cycle Tracker` (`Draft → Submitted → Acknowledged`), and converted `App.jsx` routes to `React.lazy()` + `<Suspense>` code-splitting.
+
 ## Phase 19 — Free-Tier Live Deployment Prep (Vercel + Render + Neon)
 - Added `frontend/vercel.json` with SPA `/(.*) -> /index.html` rewrite and security/caching headers matching `frontend/nginx.conf`.
 - Added `render.yaml` Blueprint for a free-tier Docker web service (`ems-backend`, `/health/` probe, automatic `migrate` + idempotent `seed_ems_data --force`, Gunicorn on `$PORT`, and `sync: false` secret placeholders).

@@ -104,6 +104,7 @@ describe("PerformancePage", () => {
     });
 
     expect(screen.queryByRole("button", { name: "Create Review" })).not.toBeInTheDocument();
+    expect(screen.queryByText("Performance Review Cycle Tracker")).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: /Acknowledge/i }));
 
@@ -120,6 +121,10 @@ describe("PerformancePage", () => {
     renderPerformancePage();
 
     await waitFor(() => {
+      expect(screen.getByText("Performance Review Cycle Tracker")).toBeInTheDocument();
+      expect(screen.getByText("1. Draft")).toBeInTheDocument();
+      expect(screen.getByText("2. Submitted")).toBeInTheDocument();
+      expect(screen.getByText("3. Acknowledged")).toBeInTheDocument();
       expect(
         screen.getByRole("heading", { level: 2, name: "Performance Reviews" }),
       ).toBeInTheDocument();
