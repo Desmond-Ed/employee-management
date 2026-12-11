@@ -415,11 +415,81 @@ export default function PerformancePage() {
                   <Award className="h-4 w-4" aria-hidden="true" />
                 </span>
               </div>
-              <span className="font-mono text-2xl font-semibold tracking-tight text-zinc-950">
+              <span className="font-mono text-2xl font-semibold tracking-tight text-slate-900">
                 {summary?.average_rating != null ? `${summary.average_rating} / 5` : "—"}
               </span>
-              <span className="text-xs text-zinc-500">Mean evaluation score</span>
+              <span className="text-xs text-slate-500">Mean evaluation score</span>
             </article>
+          </section>
+
+          {/* Performance Review Cycle Stage Tracker */}
+          <section
+            className="rounded-xl border border-slate-200 bg-white p-5"
+            aria-label="Performance Review Cycle Tracker"
+          >
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <h2 className="text-sm font-semibold tracking-tight text-slate-900">
+                  Performance Review Cycle Tracker
+                </h2>
+                <span className="rounded-full bg-indigo-50 px-2 py-0.5 text-[11px] font-semibold text-indigo-700">
+                  Active Cycle
+                </span>
+              </div>
+              <span className="font-mono text-xs tabular-nums text-slate-500">
+                {summary?.total_reviews ?? 0} total reviews
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+              {[
+                {
+                  key: "draft",
+                  label: "1. Draft",
+                  count: summary?.status_counts?.draft ?? 0,
+                  bar: "bg-slate-500",
+                  pill: "bg-slate-100 text-slate-700",
+                },
+                {
+                  key: "submitted",
+                  label: "2. Submitted",
+                  count: summary?.status_counts?.submitted ?? 0,
+                  bar: "bg-indigo-600",
+                  pill: "bg-indigo-50 text-indigo-700",
+                },
+                {
+                  key: "acknowledged",
+                  label: "3. Acknowledged",
+                  count: summary?.status_counts?.acknowledged ?? 0,
+                  bar: "bg-emerald-600",
+                  pill: "bg-emerald-50 text-emerald-700",
+                },
+              ].map((stage) => {
+                const total = summary?.total_reviews || 0;
+                const pct = total > 0 ? Math.round((stage.count / total) * 100) : 0;
+                return (
+                  <div
+                    key={stage.key}
+                    className="space-y-2 rounded-lg border border-slate-200 bg-slate-50/50 p-3.5"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-semibold text-slate-900">{stage.label}</span>
+                      <span
+                        className={`rounded-full px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums ${stage.pill}`}
+                      >
+                        {stage.count} ({pct}%)
+                      </span>
+                    </div>
+                    <div className="h-2 w-full overflow-hidden rounded-full bg-slate-200/70">
+                      <div
+                        className={`h-full rounded-full transition-all ${stage.bar}`}
+                        style={{ width: `${pct}%` }}
+                      />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
           </section>
 
           <section className="overflow-hidden rounded-xl border border-zinc-200/90 bg-white shadow-xs">
