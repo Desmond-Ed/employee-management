@@ -35,6 +35,20 @@ const ORG_SUMMARY = {
     latest_period: { label: "Dec 2026", status: "paid" },
   },
   performance: { average_rating: 4.5, total_reviews: 12 },
+  department_headcount: [
+    { department_id: 1, department_name: "Engineering", count: 12, percentage: 66.7 },
+    { department_id: 2, department_name: "Product", count: 6, percentage: 33.3 },
+  ],
+  who_is_out_today: [
+    {
+      employee_id: 9,
+      full_name: "Sophia Patel",
+      designation: "Product Designer",
+      leave_type: "paid",
+      return_date: "2026-12-14",
+    },
+  ],
+  pending_approvals: [],
 };
 
 const EMPLOYEE_SUMMARY = {
@@ -115,6 +129,9 @@ describe("Role Dashboards", () => {
 
     await waitFor(() => {
       expect(screen.getByText("18 / 20")).toBeInTheDocument();
+      expect(screen.getByText("Department Headcount")).toBeInTheDocument();
+      expect(screen.getByText("Who Is Out Today")).toBeInTheDocument();
+      expect(screen.getByText("Sophia Patel")).toBeInTheDocument();
       expect(screen.getByText("CSV Report Exports")).toBeInTheDocument();
       expect(screen.getByText("Recent Audit Log")).toBeInTheDocument();
       expect(screen.getByText("Ada Lovelace")).toBeInTheDocument();
@@ -202,6 +219,8 @@ describe("Role Dashboards", () => {
     });
 
     expect(screen.queryByText("CSV Report Exports")).not.toBeInTheDocument();
+    expect(screen.queryByText("Department Headcount")).not.toBeInTheDocument();
+    expect(screen.queryByText("Who Is Out Today")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Employees CSV" })).not.toBeInTheDocument();
     expect(screen.queryByText("Recent Audit Log")).not.toBeInTheDocument();
 

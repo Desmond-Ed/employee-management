@@ -162,4 +162,78 @@ describe("EmployeesPage", () => {
       expect(api.delete).toHaveBeenCalledWith("/employees/11/");
     });
   });
+
+  it("supports Table/Grid toggle, department filter chips, and 5-tab Employee Details dossier", async () => {
+    setupRole("hr");
+    api.get.mockImplementation((url) => {
+      if (url === "/notifications/unread-count/") {
+        return Promise.resolve({ data: { unread_count: 0 } });
+      }
+      if (url === "/departments/") {
+        return Promise.resolve({
+          data: { count: 1, next: null, results: [{ id: 1, name: "Engineering" }] },
+        });
+      }
+      if (url === "/employees/") {
+        return Promise.resolve({
+          data: { count: 1, next: null, previous: null, results: [SAMPLE_EMPLOYEE] },
+        });
+      }
+      if (url === "/leaves/balance/") {
+        return Promise.resolve({
+          data: [
+            {
+              leave_type: "paid",
+              year: 2026,
+              allocated_days: 15,
+              used_days: 5,
+              remaining_days: 10,
+            },
+          ],
+        });
+      }
+      if (url === "/attendance/") {
+        return Promise.resolve({
+          data: {
+            results: [
+              { id: 1, date: "2026-12-10", working_hours: "8.00", overtime_hours: "0.00", status: "present" },
+            ],
+          },
+        });
+      }
+      return Promise.resolve({ data: { results: [] } });
+    });
+
+    renderEmployeesPage();
+
+    await waitFor(() => {
+      expect(screen.getByText("Grace Hopper")).toBeInTheDocument();
+    });
+
+    // Switch to Grid view and back to Table view
+    fireEvent.click(screen.getByRole("button", { name: "Grid" }));
+    expect(screen.getByRole("button", { name: "Grid" })).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(screen.getByRole("button", { name: "Table" }));
+
+    // Click Department filter chip
+    fireEvent.click(screen.getByRole("button", { name: "Engineering" }));
+    await waitFor(() => {
+      expect(api.get).toHaveBeenCalledWith("/employees/", { params: { department: "1" } });
+    });
+
+    // Open 5-tab Employee Details dossier
+    fireEvent.click(screen.getByRole("button", { name: "View" }));
+    const dossier = screen.getByRole("dialog", { name: "Employee Details" });
+    await waitFor(() => {
+      expect(within(dossier).getByText("Leave Balances & PTO")).toBeInTheDocument();
+      expect(within(dossier).getByText("10 days remaining")).toBeInTheDocument();
+    });
+
+    // Switch to Attendance tab
+    fireEvent.click(within(dossier).getByRole("tab", { name: "Attendance" }));
+    await waitFor(() => {
+      expect(api.get).toHaveBeenCalledWith("/attendance/", { params: { employee: 11 } });
+      expect(within(dossier).getByText("2026-12-10")).toBeInTheDocument();
+    });
+  });
 });
