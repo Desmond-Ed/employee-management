@@ -249,6 +249,7 @@ class PayrollViewSet(viewsets.ModelViewSet):
             f"payslip-{safe_code}-"
             f"{payroll.period.year}-{payroll.period.month:02d}.pdf"
         )
+        disposition = "inline" if request.query_params.get("inline") == "1" else "attachment"
         response = HttpResponse(pdf_bytes, content_type="application/pdf")
-        response["Content-Disposition"] = f'inline; filename="{filename}"'
+        response["Content-Disposition"] = f'{disposition}; filename="{filename}"'
         return response

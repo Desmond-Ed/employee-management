@@ -101,6 +101,61 @@ def get_admin_hr_dashboard_summary():
     )
     avg_rating = perf_agg["average_rating"]
 
+    total_active = emp_agg["active"] or 1
+    dept_rows = (
+        Employee.objects.filter(status=Employee.Status.ACTIVE)
+        .values("department_id", "department__name")
+        .annotate(count=Count("id"))
+        .order_by("-count", "department__name")
+    )
+    department_headcount = [
+        {
+            "department_id": row["department_id"] or 0,
+            "department_name": row["department__name"] or "Unassigned",
+            "count": row["count"],
+            "percentage": round((row["count"] / total_active) * 100, 1),
+        }
+        for row in dept_rows
+    ]
+
+    out_today_qs = (
+        Leave.objects.select_related("employee")
+        .filter(
+            status=Leave.Status.APPROVED,
+            start_date__lte=today,
+            end_date__gte=today,
+        )
+        .order_by("end_date", "employee__name")
+    )
+    who_is_out_today = [
+        {
+            "employee_id": lv.employee_id,
+            "full_name": lv.employee.name,
+            "designation": lv.employee.designation,
+            "leave_type": lv.leave_type,
+            "return_date": lv.end_date.isoformat(),
+        }
+        for lv in out_today_qs
+    ]
+
+    pending_qs = (
+        Leave.objects.select_related("employee")
+        .filter(status=Leave.Status.PENDING)
+        .order_by("start_date", "applied_on")[:10]
+    )
+    pending_approvals = [
+        {
+            "id": lv.id,
+            "employee_name": lv.employee.name,
+            "leave_type": lv.leave_type,
+            "start_date": lv.start_date.isoformat(),
+            "end_date": lv.end_date.isoformat(),
+            "days": lv.days_requested,
+            "status": lv.status,
+        }
+        for lv in pending_qs
+    ]
+
     return {
         "employees": {
             "total": emp_agg["total"],
@@ -128,6 +183,9 @@ def get_admin_hr_dashboard_summary():
             "total_reviews": perf_agg["total_reviews"],
             "average_rating": round(float(avg_rating), 2) if avg_rating is not None else None,
         },
+        "department_headcount": department_headcount,
+        "who_is_out_today": who_is_out_today,
+        "pending_approvals": pending_approvals,
     }
 
 

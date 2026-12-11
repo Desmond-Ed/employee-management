@@ -10,6 +10,7 @@ import {
   LayoutDashboard,
   LogOut,
   Menu,
+  Search,
   ShieldCheck,
   UserCircle,
   UserCog,
@@ -19,6 +20,7 @@ import {
 } from "lucide-react";
 import ChangePasswordModal from "../components/ChangePasswordModal";
 import Avatar from "../components/ui/Avatar";
+import CommandPalette from "../components/ui/CommandPalette";
 import { useAuth } from "../hooks/useAuth";
 import api from "../services/api";
 
@@ -28,21 +30,21 @@ const ROLE_META = {
     className: "role-admin",
     workspaceLabel: "Administration",
     homePath: "/admin",
-    pillClass: "bg-teal-500/15 text-teal-300 ring-1 ring-inset ring-teal-400/25",
+    pillClass: "bg-indigo-50 text-indigo-700 ring-1 ring-inset ring-indigo-200",
   },
   hr: {
     label: "HR",
     className: "role-hr",
     workspaceLabel: "Human Resources",
     homePath: "/hr",
-    pillClass: "bg-amber-500/15 text-amber-300 ring-1 ring-inset ring-amber-400/25",
+    pillClass: "bg-amber-50 text-amber-700 ring-1 ring-inset ring-amber-200",
   },
   employee: {
     label: "Employee",
     className: "role-employee",
     workspaceLabel: "Self-Service",
     homePath: "/employee",
-    pillClass: "bg-zinc-700/80 text-zinc-200 ring-1 ring-inset ring-zinc-600",
+    pillClass: "bg-slate-100 text-slate-700 ring-1 ring-inset ring-slate-200",
   },
 };
 
@@ -53,6 +55,7 @@ export default function DashboardLayout({ title, subtitle, actions, children }) 
   const [unreadCount, setUnreadCount] = useState(0);
   const [showPasswordModal, setShowPasswordModal] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [commandOpen, setCommandOpen] = useState(false);
   const meta = ROLE_META[role] ?? ROLE_META.employee;
 
   useEffect(() => {
@@ -129,8 +132,8 @@ export default function DashboardLayout({ title, subtitle, actions, children }) 
           className={({ isActive }) =>
             `group flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] font-medium transition-colors ${
               isActive
-                ? "bg-zinc-800/90 text-white shadow-xs"
-                : "text-zinc-400 hover:bg-zinc-900 hover:text-zinc-100"
+                ? "bg-indigo-50 text-indigo-700"
+                : "text-slate-600 hover:bg-slate-100/80 hover:text-slate-900"
             }`
           }
         >
@@ -138,14 +141,14 @@ export default function DashboardLayout({ title, subtitle, actions, children }) 
             <>
               <Icon
                 className={`h-4 w-4 shrink-0 transition-colors ${
-                  isActive ? "text-teal-400" : "text-zinc-500 group-hover:text-zinc-300"
+                  isActive ? "text-indigo-600" : "text-slate-400 group-hover:text-slate-600"
                 }`}
                 aria-hidden="true"
               />
               <span className="truncate">{item.label}</span>
               {typeof item.badge === "number" && item.badge > 0 && (
                 <span
-                  className="ml-auto inline-flex min-w-5 items-center justify-center rounded-full bg-teal-500/20 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-teal-300"
+                  className="ml-auto inline-flex min-w-5 items-center justify-center rounded-full bg-indigo-50 px-1.5 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-indigo-700 ring-1 ring-inset ring-indigo-200"
                   aria-label={`${item.badge} unread`}
                 >
                   {item.badge}
@@ -160,21 +163,21 @@ export default function DashboardLayout({ title, subtitle, actions, children }) 
 
   function renderSidebarContent(isMobile = false) {
     return (
-      <div className="flex h-full flex-col justify-between bg-zinc-950 p-3.5 text-zinc-300">
-        <div className="flex min-h-0 flex-1 flex-col gap-5">
+      <div className="flex h-full flex-col justify-between bg-white p-3.5 text-slate-700">
+        <div className="flex min-h-0 flex-1 flex-col gap-4">
           <div className="flex items-center justify-between px-1.5 pt-1">
-            <div className="flex items-center gap-2.5 min-w-0">
+            <div className="flex min-w-0 items-center gap-2.5">
               <div
-                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-teal-400 to-teal-600 font-semibold text-sm text-zinc-950 shadow-xs"
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-indigo-600 text-sm font-semibold text-white shadow-xs"
                 aria-hidden="true"
               >
                 E
               </div>
               <div className="min-w-0">
-                <div className="truncate text-sm font-semibold tracking-tight text-white">
+                <div className="truncate text-sm font-semibold tracking-tight text-slate-900">
                   EMS Portal
                 </div>
-                <div className="truncate text-[11px] text-zinc-500">{meta.workspaceLabel}</div>
+                <div className="truncate text-[11px] text-slate-500">{meta.workspaceLabel}</div>
               </div>
             </div>
             {isMobile ? (
@@ -182,7 +185,7 @@ export default function DashboardLayout({ title, subtitle, actions, children }) 
                 type="button"
                 onClick={() => setMobileMenuOpen(false)}
                 aria-label="Close navigation menu"
-                className="rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-900 hover:text-white"
+                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -193,28 +196,43 @@ export default function DashboardLayout({ title, subtitle, actions, children }) 
             )}
           </div>
 
+          <button
+            type="button"
+            onClick={() => {
+              setMobileMenuOpen(false);
+              setCommandOpen(true);
+            }}
+            aria-label="Open command palette"
+            className="flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-500 transition-colors hover:border-slate-300 hover:bg-slate-100/80 hover:text-slate-700"
+          >
+            <span className="flex items-center gap-2 truncate">
+              <Search className="h-3.5 w-3.5 shrink-0 text-slate-400" aria-hidden="true" />
+              <span className="truncate">Quick search…</span>
+            </span>
+            <kbd className="rounded border border-slate-200 bg-white px-1.5 py-0.5 font-mono text-[10px] text-slate-400">
+              ⌘K
+            </kbd>
+          </button>
+
           <nav
             className="flex-1 space-y-0.5 overflow-y-auto pr-0.5"
             aria-label={isMobile ? "Mobile workspace navigation" : "Workspace navigation"}
           >
-            <div className="px-2.5 pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
+            <div className="px-2.5 pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
               Workspace
             </div>
             {renderNavLinks(isMobile ? () => setMobileMenuOpen(false) : undefined)}
           </nav>
         </div>
 
-        <div className="mt-4 space-y-2 border-t border-zinc-800/80 pt-3.5">
+        <div className="mt-4 space-y-2 border-t border-slate-200 pt-3.5">
           <div className="flex items-center gap-2.5 rounded-lg px-1.5 py-1">
-            <Avatar name={displayName} email={user?.email} role={role} dark size="md" />
+            <Avatar name={displayName} email={user?.email} role={role} size="md" />
             <div className="min-w-0 flex-1">
               {displayName && (
-                <div className="truncate text-xs font-semibold text-zinc-100">{displayName}</div>
+                <div className="truncate text-xs font-semibold text-slate-900">{displayName}</div>
               )}
-              <div
-                className="truncate text-xs text-zinc-400"
-                title={user?.email || ""}
-              >
+              <div className="truncate text-xs text-slate-500" title={user?.email || ""}>
                 {user?.email || "Signed in"}
               </div>
             </div>
@@ -227,17 +245,17 @@ export default function DashboardLayout({ title, subtitle, actions, children }) 
                 setMobileMenuOpen(false);
                 setShowPasswordModal(true);
               }}
-              className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-900 px-2.5 py-1.5 text-xs font-medium text-zinc-300 transition-colors hover:bg-zinc-800 hover:text-white"
+              className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 hover:text-slate-900"
             >
-              <KeyRound className="h-3.5 w-3.5" aria-hidden="true" />
+              <KeyRound className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
               <span>Password</span>
             </button>
             <button
               type="button"
               onClick={handleLogout}
-              className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-900 px-2.5 py-1.5 text-xs font-medium text-zinc-300 transition-colors hover:bg-zinc-800 hover:text-white"
+              className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 hover:text-slate-900"
             >
-              <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+              <LogOut className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
               <span>Sign out</span>
             </button>
           </div>
@@ -247,10 +265,10 @@ export default function DashboardLayout({ title, subtitle, actions, children }) 
   }
 
   return (
-    <div className={`min-h-screen bg-[#fafafa] text-zinc-950 flex ${meta.className}`}>
-      {/* Desktop Sticky Dark Sidebar */}
+    <div className={`flex min-h-screen bg-slate-50 text-slate-900 ${meta.className}`}>
+      {/* Desktop Sticky Light Sidebar */}
       <aside className="hidden lg:block lg:w-64 lg:shrink-0">
-        <div className="sticky top-0 h-screen border-r border-zinc-800/80">
+        <div className="sticky top-0 h-screen border-r border-slate-200">
           {renderSidebarContent(false)}
         </div>
       </aside>
@@ -264,11 +282,11 @@ export default function DashboardLayout({ title, subtitle, actions, children }) 
           aria-label="Mobile navigation menu"
         >
           <div
-            className="fixed inset-0 bg-zinc-950/60 backdrop-blur-[1px]"
+            className="fixed inset-0 bg-slate-950/40 backdrop-blur-[1px]"
             onClick={() => setMobileMenuOpen(false)}
             aria-hidden="true"
           />
-          <div className="animate-slide-in-left relative z-10 h-full w-72 max-w-[85vw] shadow-2xl">
+          <div className="animate-slide-in-left relative z-10 h-full w-72 max-w-[85vw] border-r border-slate-200 shadow-2xl">
             {renderSidebarContent(true)}
           </div>
         </div>
@@ -276,7 +294,7 @@ export default function DashboardLayout({ title, subtitle, actions, children }) 
 
       {/* Main Content Column */}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 border-b border-zinc-200/90 bg-white/90 px-4 py-3.5 backdrop-blur-md sm:px-6 lg:px-8">
+        <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/90 px-4 py-3.5 backdrop-blur-md sm:px-6 lg:px-8">
           <div className="mx-auto flex max-w-7xl items-center justify-between gap-3">
             <div className="flex min-w-0 items-center gap-3">
               <button
@@ -284,16 +302,16 @@ export default function DashboardLayout({ title, subtitle, actions, children }) 
                 onClick={() => setMobileMenuOpen(true)}
                 aria-label="Open navigation menu"
                 aria-expanded={mobileMenuOpen}
-                className="inline-flex items-center justify-center rounded-lg border border-zinc-200 bg-white p-2 text-zinc-700 hover:bg-zinc-50 lg:hidden"
+                className="inline-flex items-center justify-center rounded-lg border border-slate-200 bg-white p-2 text-slate-700 hover:bg-slate-50 lg:hidden"
               >
                 <Menu className="h-4 w-4" aria-hidden="true" />
               </button>
               <div className="min-w-0">
-                <h1 className="truncate text-lg font-semibold tracking-tight text-zinc-950 sm:text-xl">
+                <h1 className="truncate text-lg font-semibold tracking-tight text-slate-900 sm:text-xl">
                   {title}
                 </h1>
                 {subtitle && (
-                  <p className="mt-0.5 truncate text-xs text-zinc-500 sm:text-[13px]">
+                  <p className="mt-0.5 truncate text-xs text-slate-500 sm:text-[13px]">
                     {subtitle}
                   </p>
                 )}
@@ -301,9 +319,18 @@ export default function DashboardLayout({ title, subtitle, actions, children }) 
             </div>
 
             <div className="flex shrink-0 items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setCommandOpen(true)}
+                aria-label="Quick search"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-100 lg:hidden"
+              >
+                <Search className="h-3.5 w-3.5" aria-hidden="true" />
+                <span className="hidden sm:inline">Search</span>
+              </button>
               {actions}
               <span
-                className="hidden sm:inline-flex lg:hidden items-center rounded-md bg-zinc-100 px-2 py-1 text-xs font-medium text-zinc-700"
+                className={`hidden items-center rounded-md px-2 py-1 text-xs font-medium sm:inline-flex lg:hidden ${meta.pillClass}`}
               >
                 {meta.label}
               </span>
@@ -315,6 +342,8 @@ export default function DashboardLayout({ title, subtitle, actions, children }) 
           {children}
         </main>
       </div>
+
+      <CommandPalette open={commandOpen} onOpenChange={setCommandOpen} role={role} />
 
       {showPasswordModal && (
         <ChangePasswordModal onClose={() => setShowPasswordModal(false)} />

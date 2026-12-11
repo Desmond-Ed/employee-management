@@ -441,3 +441,43 @@ class ReportsAndDashboardTests(APITestCase):
         self.assertEqual(rows[1][4], "'\t=1+1")
         self.assertEqual(rows[1][5], "'\r=1+1")
         self.assertEqual(rows[1][6], "-100.00")
+
+    def test_executive_dashboard_addons_exposed_to_admin_hr_and_hidden_from_employee(self):
+        emp_out = Employee.objects.create(
+            employee_code="EMP099",
+            name="Out Today",
+            email="outtoday@test.com",
+            department=self.eng,
+            designation="QA Lead",
+            date_of_joining=date(2025, 1, 1),
+            salary=Decimal("40000.00"),
+            status=Employee.Status.ACTIVE,
+        )
+        Leave.objects.create(
+            employee=emp_out,
+            leave_type=Leave.LeaveType.PAID,
+            start_date=self.today,
+            end_date=self.today,
+            status=Leave.Status.APPROVED,
+        )
+        for user in (self.admin, self.hr):
+            self.client.force_authenticate(user)
+            resp = self.client.get("/api/v1/reports/dashboard-summary/")
+            self.assertEqual(resp.status_code, 200)
+            self.assertIn("department_headcount", resp.data)
+            self.assertIn("who_is_out_today", resp.data)
+            self.assertIn("pending_approvals", resp.data)
+            self.assertTrue(
+                any(item["department_name"] == "Engineering" for item in resp.data["department_headcount"])
+            )
+            self.assertTrue(
+                any(item["employee_id"] == emp_out.id for item in resp.data["who_is_out_today"])
+            )
+            self.assertGreaterEqual(len(resp.data["pending_approvals"]), 1)
+
+        self.client.force_authenticate(self.user1)
+        emp_resp = self.client.get("/api/v1/reports/dashboard-summary/")
+        self.assertEqual(emp_resp.status_code, 200)
+        self.assertNotIn("department_headcount", emp_resp.data)
+        self.assertNotIn("who_is_out_today", emp_resp.data)
+        self.assertNotIn("pending_approvals", emp_resp.data)

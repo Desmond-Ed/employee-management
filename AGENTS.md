@@ -44,7 +44,7 @@ Design docs live in `docs/`; decisions in `docs/adr/`. Read the relevant doc/ADR
 
 - Axios instance with JWT attach + refresh-on-401 interceptor in `services/`. Don't create a second client.
 - Data loading uses hooks (e.g. `useDashboardSummary`) and `components/DataState.jsx` for loading/empty/error states.
-- Styling: Tailwind CSS v4 (`@tailwindcss/vite`) + `lucide-react` icons, with pine-teal / amber / slate role accents, Inter / IBM Plex Mono typography, and shared UI primitives in `components/ui/` (`Avatar`, `SlideOverDrawer`, `ConfirmDialog`, `ToastProvider`, `Skeleton`). No other UI libraries without asking.
+- Styling: Tailwind CSS v4 (`@tailwindcss/vite`) + `lucide-react` icons + `recharts`, `cmdk`, `clsx`, `tailwind-merge`, with Light White Sidebar (`bg-white border-slate-200`), `bg-slate-50` canvas, Indigo / Amber / Slate role accents, Inter / IBM Plex Mono (`tabular-nums`) typography, and shared UI primitives in `components/ui/` (`Avatar`, `SlideOverDrawer`, `ConfirmDialog`, `ToastProvider`, `Skeleton`, `ProgressRing`, `CommandPalette`). No other UI libraries without asking.
 - Role-gated routes/UI must mirror backend permissions, but the backend is the source of truth.
 - Run `npm run build` and `npx oxlint` before declaring done.
 

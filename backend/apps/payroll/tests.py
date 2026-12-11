@@ -559,3 +559,24 @@ class PayslipPDFAPITests(APITestCase):
         self.client.force_authenticate(self.user1)
         resp = self.client.get(f"/api/v1/payroll/{unfinalized.id}/slip/")
         self.assertEqual(resp.status_code, 404)
+
+    def test_payslip_inline_vs_attachment_disposition_and_anomaly_flags(self):
+        self.client.force_authenticate(self.admin)
+        default_resp = self.client.get(f"/api/v1/payroll/{self.row1.id}/slip/")
+        self.assertEqual(default_resp.status_code, 200)
+        self.assertTrue(default_resp["Content-Disposition"].startswith("attachment; filename="))
+
+        inline_resp = self.client.get(f"/api/v1/payroll/{self.row1.id}/slip/?inline=1")
+        self.assertEqual(inline_resp.status_code, 200)
+        self.assertTrue(inline_resp["Content-Disposition"].startswith("inline; filename="))
+
+        normal_detail = self.client.get(f"/api/v1/payroll/{self.row1.id}/")
+        self.assertEqual(normal_detail.status_code, 200)
+        self.assertFalse(normal_detail.data["is_flagged"])
+        self.assertIsNone(normal_detail.data["flag_reason"])
+
+        Payroll.objects.filter(pk=self.row1.pk).update(overtime_pay=Decimal("600.00"))
+        flagged_detail = self.client.get(f"/api/v1/payroll/{self.row1.id}/")
+        self.assertEqual(flagged_detail.status_code, 200)
+        self.assertTrue(flagged_detail.data["is_flagged"])
+        self.assertIn("600.00", flagged_detail.data["flag_reason"])
