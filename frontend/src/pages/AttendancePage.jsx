@@ -65,6 +65,24 @@ function getTodayIso() {
   return `${year}-${month}-${day}`;
 }
 
+function formatElapsedDuration(checkInValue, nowMs) {
+  if (!checkInValue) return "00h 00m";
+  let started = new Date(checkInValue);
+  if (Number.isNaN(started.getTime())) {
+    const parts = String(checkInValue).split(":").map(Number);
+    if (parts.length >= 2 && !Number.isNaN(parts[0]) && !Number.isNaN(parts[1])) {
+      started = new Date(nowMs);
+      started.setHours(parts[0], parts[1], parts[2] || 0, 0);
+    } else {
+      return "00h 00m";
+    }
+  }
+  const diffMins = Math.max(0, Math.floor((nowMs - started.getTime()) / 60000));
+  const hours = String(Math.floor(diffMins / 60)).padStart(2, "0");
+  const mins = String(diffMins % 60).padStart(2, "0");
+  return `${hours}h ${mins}m`;
+}
+
 export default function AttendancePage() {
   const { role } = useAuth();
   const toast = useToast();
@@ -81,6 +99,7 @@ export default function AttendancePage() {
   const [actionMessage, setActionMessage] = useState(null);
   const [actionError, setActionError] = useState(null);
   const [todayRecord, setTodayRecord] = useState(null);
+  const [nowMs, setNowMs] = useState(() => Date.now());
 
   // Admin/HR mode & monthly report state
   const [viewMode, setViewMode] = useState("daily"); // "daily" | "monthly"
@@ -199,6 +218,12 @@ export default function AttendancePage() {
   const checkedInToday = Boolean(todayRecord?.check_in);
   const checkedOutToday = Boolean(todayRecord?.check_out);
 
+  useEffect(() => {
+    if (!checkedInToday || checkedOutToday) return undefined;
+    const timer = setInterval(() => setNowMs(Date.now()), 30000);
+    return () => clearInterval(timer);
+  }, [checkedInToday, checkedOutToday]);
+
   return (
     <DashboardLayout
       title="Attendance"
@@ -208,15 +233,45 @@ export default function AttendancePage() {
           : "Record your daily check-in/check-out and review your attendance history."
       }
       actions={
-        <button
-          type="button"
-          onClick={handleRefresh}
-          disabled={loading}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 disabled:opacity-55"
-        >
-          <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} aria-hidden="true" />
-          <span className="hidden sm:inline">Refresh</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          {!isAdminOrHr && (
+            <div
+              className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-1 text-xs font-medium text-slate-700"
+              aria-label="Live attendance timer"
+            >
+              {checkedInToday && !checkedOutToday ? (
+                <>
+                  <span
+                    className="h-2 w-2 animate-pulse rounded-full bg-emerald-500"
+                    aria-hidden="true"
+                  />
+                  <span className="font-mono font-semibold tabular-nums text-emerald-700">
+                    {formatElapsedDuration(todayRecord.check_in, nowMs)} Checked In
+                  </span>
+                </>
+              ) : checkedOutToday ? (
+                <>
+                  <span className="h-2 w-2 rounded-full bg-indigo-500" aria-hidden="true" />
+                  <span className="text-slate-600">Completed Today</span>
+                </>
+              ) : (
+                <>
+                  <span className="h-2 w-2 rounded-full bg-slate-300" aria-hidden="true" />
+                  <span className="text-slate-500">Not Checked In</span>
+                </>
+              )}
+            </div>
+          )}
+          <button
+            type="button"
+            onClick={handleRefresh}
+            disabled={loading}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-55"
+          >
+            <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} aria-hidden="true" />
+            <span className="hidden sm:inline">Refresh</span>
+          </button>
+        </div>
       }
     >
       <div className="space-y-6">
