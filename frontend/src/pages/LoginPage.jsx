@@ -38,9 +38,9 @@ export default function LoginPage() {
 
   if (loading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-zinc-50 p-6">
-        <div className="flex flex-col items-center gap-3 text-zinc-500" role="status" aria-live="polite">
-          <div className="h-6 w-6 animate-spin rounded-full border-2 border-zinc-300 border-t-teal-600" aria-hidden="true" />
+      <div className="flex min-h-screen items-center justify-center bg-slate-50 p-6">
+        <div className="flex flex-col items-center gap-3 text-slate-500" role="status" aria-live="polite">
+          <div className="h-6 w-6 animate-spin rounded-full border-2 border-slate-300 border-t-indigo-600" aria-hidden="true" />
           <p className="text-sm">Loading workspace…</p>
         </div>
       </div>
@@ -67,45 +67,45 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="grid min-h-screen grid-cols-1 bg-zinc-50 lg:grid-cols-2">
+    <div className="grid min-h-screen grid-cols-1 bg-slate-50 lg:grid-cols-2">
       {/* Left Brand Panel (Desktop) */}
-      <div className="hidden flex-col justify-between bg-zinc-950 p-10 text-zinc-100 lg:flex xl:p-14">
+      <div className="hidden flex-col justify-between border-r border-slate-200 bg-white p-10 text-slate-900 lg:flex xl:p-14">
         <div className="flex items-center gap-3">
           <div
-            className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-teal-400 to-teal-600 text-base font-bold text-zinc-950 shadow-sm"
+            className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-600 text-base font-bold text-white shadow-sm"
             aria-hidden="true"
           >
             E
           </div>
           <div>
-            <div className="text-base font-semibold tracking-tight text-white">EMS Portal</div>
-            <div className="text-xs text-zinc-400">Employee Management System</div>
+            <div className="text-base font-semibold tracking-tight text-slate-900">EMS Portal</div>
+            <div className="text-xs text-slate-500">Employee Management System</div>
           </div>
         </div>
 
         <div className="max-w-md space-y-6">
-          <div className="inline-flex items-center gap-2 rounded-full border border-zinc-800 bg-zinc-900/90 px-3 py-1 text-xs font-medium text-teal-400">
+          <div className="inline-flex items-center gap-2 rounded-full border border-indigo-200 bg-indigo-50 px-3 py-1 text-xs font-medium text-indigo-700">
             <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Unified Workforce Operations</span>
           </div>
-          <h2 className="text-3xl font-semibold leading-tight tracking-tight text-white">
+          <h2 className="text-3xl font-semibold leading-tight tracking-tight text-slate-900">
             People, attendance, leave, and payroll in one workspace.
           </h2>
-          <p className="text-sm leading-relaxed text-zinc-400">
+          <p className="text-sm leading-relaxed text-slate-600">
             Sign in with your organization account. Your workspace and permissions are automatically
             tailored to your assigned role.
           </p>
           <ul className="space-y-3 pt-2">
             {HIGHLIGHTS.map((item) => (
-              <li key={item} className="flex items-start gap-2.5 text-sm text-zinc-300">
-                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-teal-400" aria-hidden="true" />
+              <li key={item} className="flex items-start gap-2.5 text-sm text-slate-700">
+                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-indigo-600" aria-hidden="true" />
                 <span>{item}</span>
               </li>
             ))}
           </ul>
         </div>
 
-        <div className="flex items-center gap-2 text-xs text-zinc-500">
+        <div className="flex items-center gap-2 text-xs text-slate-500">
           <Lock className="h-3.5 w-3.5" aria-hidden="true" />
           <span>JWT-authenticated session with automatic token rotation</span>
         </div>
@@ -117,7 +117,7 @@ export default function LoginPage() {
           {/* Mobile Brand Header */}
           <div className="flex items-center gap-2.5 lg:hidden">
             <div
-              className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-teal-400 to-teal-600 text-sm font-bold text-zinc-950"
+              className="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-600 text-sm font-bold text-white"
               aria-hidden="true"
             >
               E
@@ -179,7 +179,7 @@ export default function LoginPage() {
               <button
                 type="submit"
                 disabled={submitting}
-                className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-zinc-950 px-4 py-2.5 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-55"
+                className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-indigo-600 px-4 py-2.5 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-55"
               >
                 <span>{submitting ? "Signing in…" : "Sign in"}</span>
                 {!submitting && <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />}
@@ -200,7 +200,7 @@ export default function LoginPage() {
                     type="button"
                     onClick={() => handleDemoFill(account)}
                     disabled={submitting}
-                    className="rounded-lg border border-zinc-200 bg-zinc-50 px-2.5 py-2 text-center transition-colors hover:border-teal-300 hover:bg-teal-50/50 disabled:opacity-55"
+                    className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-2 text-center transition-colors hover:border-indigo-300 hover:bg-indigo-50/50 disabled:opacity-55"
                   >
                     <span className="block text-xs font-semibold text-zinc-900">
                       {account.role}
