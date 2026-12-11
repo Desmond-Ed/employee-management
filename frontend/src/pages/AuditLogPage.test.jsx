@@ -61,12 +61,14 @@ describe("AuditLogPage", () => {
     });
 
     fireEvent.click(screen.getByRole("button", { name: "1 field" }));
-    expect(screen.getByText("salary")).toBeInTheDocument();
+    expect(screen.getByText("PREVIOUS STATE (-)")).toBeInTheDocument();
+    expect(screen.getByText("NEW STATE (+)")).toBeInTheDocument();
+    expect(screen.getAllByText(/salary:/).length).toBe(2);
     expect(screen.getByText("5000.00")).toBeInTheDocument();
     expect(screen.getByText("5500.00")).toBeInTheDocument();
   });
 
-  it("sends model_name and action filters to /audit/", async () => {
+  it("sends model_name and action filters via select and semantic action pills to /audit/", async () => {
     render(
       <MemoryRouter initialEntries={["/audit"]}>
         <AuditLogPage />
@@ -75,6 +77,13 @@ describe("AuditLogPage", () => {
 
     await waitFor(() => {
       expect(screen.getByText("EMP-007 — Jane Doe")).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "DELETE" }));
+    await waitFor(() => {
+      expect(api.get).toHaveBeenCalledWith("/audit/", {
+        params: { page: 1, action: "delete" },
+      });
     });
 
     fireEvent.change(screen.getByLabelText("Model"), { target: { value: "Payroll" } });

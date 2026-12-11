@@ -98,6 +98,7 @@ employee-management/
 | 17 | CI Node 24 actions upgrade (`@v7`) and multi-stage slim backend `Dockerfile` | Done |
 | 18 | Modern responsive SaaS UI overhaul (Tailwind CSS v4, `lucide-react`, `SlideOverDrawer`, `ConfirmDialog`, `ToastProvider`, mobile nav & card tables) | Done |
 | 19 | Free-tier live deployment prep (`vercel.json`, `render.yaml`, opt-in `VITE_DEMO_MODE` quick-fill, and deployment guide) | Done |
+| 20 | Enterprise SaaS UI/UX overhaul (Light Indigo shell, `⌘K` Command Palette, Recharts Bento dashboard, 5-tab Employee Dossier, Leave Gantt + ProgressRings, Payroll 3-step stepper + PDF previewer, Forensic Audit Diff, Performance Cycle Tracker & lazy route code-splitting) | Done |
 
 ## Verification
 
