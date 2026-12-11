@@ -40,6 +40,18 @@ const SAMPLE_PAYROLL_LINE = {
   gross_salary: "5500.00",
   total_deductions: "500.00",
   net_salary: "5000.00",
+  is_flagged: false,
+  flag_reason: null,
+};
+
+const FLAGGED_PAYROLL_LINE = {
+  ...SAMPLE_PAYROLL_LINE,
+  id: 92,
+  employee_code: "EMP-002",
+  employee_name: "Grace Hopper",
+  net_salary: "5650.00",
+  is_flagged: true,
+  flag_reason: "High Overtime Pay ($650.00)",
 };
 
 function setupRole(role) {
@@ -63,6 +75,8 @@ function renderPayrollPage() {
 describe("PayrollPage", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:payslip-preview");
+    vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {});
     api.get.mockImplementation((url) => {
       if (url === "/notifications/unread-count/") {
         return Promise.resolve({ data: { unread_count: 0 } });
@@ -77,8 +91,11 @@ describe("PayrollPage", () => {
       }
       if (url === "/payroll/") {
         return Promise.resolve({
-          data: { count: 1, next: null, results: [SAMPLE_PAYROLL_LINE] },
+          data: { count: 2, next: null, results: [SAMPLE_PAYROLL_LINE, FLAGGED_PAYROLL_LINE] },
         });
+      }
+      if (url.includes("/slip/?inline=1")) {
+        return Promise.resolve({ data: new Blob(["%PDF-1.4"], { type: "application/pdf" }) });
       }
       return Promise.resolve({ data: [] });
     });
@@ -163,5 +180,27 @@ describe("PayrollPage", () => {
     await waitFor(() => {
       expect(api.delete).toHaveBeenCalledWith("/payroll/periods/3/");
     });
+  });
+
+  it("renders 3-step stepper, filters Flagged overtime rows, and streams live PDF preview", async () => {
+    setupRole("hr");
+
+    renderPayrollPage();
+
+    await waitFor(() => {
+      expect(screen.getByText("1. Attendance & Overtime")).toBeInTheDocument();
+      expect(screen.getByText("2. Review Net Salaries")).toBeInTheDocument();
+      expect(screen.getByText("3. Finalize & Generate PDFs")).toBeInTheDocument();
+      expect(api.get).toHaveBeenCalledWith("/payroll/91/slip/?inline=1", { responseType: "blob" });
+    });
+
+    expect(screen.getByTitle("Payslip PDF preview for Ada Lovelace")).toHaveAttribute(
+      "src",
+      "blob:payslip-preview",
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Flagged (1)" }));
+    expect(screen.getByText("High Overtime Pay ($650.00)")).toBeInTheDocument();
+    expect(screen.queryByText("EMP-001")).not.toBeInTheDocument();
   });
 });

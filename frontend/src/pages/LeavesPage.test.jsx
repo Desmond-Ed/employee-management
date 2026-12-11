@@ -97,9 +97,11 @@ describe("LeavesPage", () => {
 
     await waitFor(() => {
       expect(screen.getByText("My Leave History")).toBeInTheDocument();
+      expect(screen.getByRole("progressbar", { name: "casual leave remaining" })).toBeInTheDocument();
       expect(screen.getByText("10")).toBeInTheDocument();
       expect(screen.getByText("83%")).toBeInTheDocument();
     });
+    expect(api.get).not.toHaveBeenCalledWith("/leaves/", expect.anything());
 
     fireEvent.click(screen.getByRole("button", { name: "Apply for Leave" }));
     const drawer = screen.getByRole("dialog", { name: "Apply for Leave" });
@@ -126,18 +128,68 @@ describe("LeavesPage", () => {
     expect(screen.getAllByText("Leave request submitted.").length).toBeGreaterThan(0);
   });
 
-  it("allows HR role to approve a pending leave via PATCH /leaves/{id}/approve/", async () => {
+  it("allows HR role to approve a pending leave and shows Team Availability Gantt overlap alerts", async () => {
     setupRole("hr");
+    const todayIso = new Date().toISOString().slice(0, 10);
+    api.get.mockImplementation((url, config) => {
+      if (url === "/notifications/unread-count/") {
+        return Promise.resolve({ data: { unread_count: 0 } });
+      }
+      if (url === "/leaves/" && config?.params?.status === "approved") {
+        return Promise.resolve({
+          data: {
+            results: [
+              {
+                id: 81,
+                employee: 1,
+                employee_name: "Ada Lovelace",
+                department_name: "Engineering",
+                leave_type: "paid",
+                start_date: todayIso,
+                end_date: todayIso,
+                status: "approved",
+              },
+              {
+                id: 82,
+                employee: 2,
+                employee_name: "Grace Hopper",
+                department_name: "Engineering",
+                leave_type: "sick",
+                start_date: todayIso,
+                end_date: todayIso,
+                status: "approved",
+              },
+            ],
+          },
+        });
+      }
+      if (url === "/leaves/") {
+        return Promise.resolve({
+          data: { count: 1, next: null, previous: null, results: [SAMPLE_LEAVE] },
+        });
+      }
+      if (url === "/employees/") {
+        return Promise.resolve({
+          data: {
+            count: 1,
+            next: null,
+            results: [{ id: 1, employee_code: "EMP-001", name: "Ada Lovelace" }],
+          },
+        });
+      }
+      return Promise.resolve({ data: [] });
+    });
     api.patch.mockResolvedValueOnce({ data: { ...SAMPLE_LEAVE, status: "approved" } });
 
     renderLeavesPage();
 
     await waitFor(() => {
+      expect(screen.getByText("Team Availability Timeline")).toBeInTheDocument();
+      expect(screen.getByText(/Department overlap alert: Engineering/i)).toBeInTheDocument();
       expect(screen.getByText("Leave Requests")).toBeInTheDocument();
-      expect(screen.getByText("Ada Lovelace")).toBeInTheDocument();
     });
 
-    fireEvent.click(screen.getByRole("button", { name: "Approve" }));
+    fireEvent.click(screen.getAllByRole("button", { name: "Approve" })[0]);
 
     await waitFor(() => {
       expect(api.patch).toHaveBeenCalledWith("/leaves/55/approve/");
