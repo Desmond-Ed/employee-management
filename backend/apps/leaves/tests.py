@@ -657,3 +657,50 @@ class LeaveBalanceAllocateTests(APITestCase):
             format="json",
         )
         self.assertEqual(unpaid_resp.status_code, 400)
+
+
+class LeaveDateRangeOverlapFilterTests(APITestCase):
+    def setUp(self):
+        self.dept = Department.objects.create(name="Engineering", budget=100000)
+        self.emp1, self.user1 = _make_employee_with_user("EMP011", "ov1@test.com", self.dept)
+        self.emp2, self.user2 = _make_employee_with_user("EMP012", "ov2@test.com", self.dept)
+        self.hr = User.objects.create_user(
+            username="hr_ov", email="hr_ov@test.com", password="pw12345", role=User.Role.HR
+        )
+        self.in_window = Leave.objects.create(
+            employee=self.emp1,
+            leave_type=Leave.LeaveType.PAID,
+            start_date=date(2026, 11, 28),
+            end_date=date(2026, 12, 3),
+            status=Leave.Status.APPROVED,
+        )
+        self.other_in_window = Leave.objects.create(
+            employee=self.emp2,
+            leave_type=Leave.LeaveType.CASUAL,
+            start_date=date(2026, 12, 5),
+            end_date=date(2026, 12, 6),
+            status=Leave.Status.APPROVED,
+        )
+        self.outside_window = Leave.objects.create(
+            employee=self.emp1,
+            leave_type=Leave.LeaveType.SICK,
+            start_date=date(2026, 10, 1),
+            end_date=date(2026, 10, 2),
+            status=Leave.Status.APPROVED,
+        )
+
+    def test_start_end_date_overlap_filter_for_hr_and_employee_isolation(self):
+        self.client.force_authenticate(user=self.hr)
+        resp = self.client.get("/api/v1/leaves/?start_date=2026-12-01&end_date=2026-12-10")
+        self.assertEqual(resp.status_code, 200)
+        returned_ids = {row["id"] for row in resp.data["results"]}
+        self.assertEqual(returned_ids, {self.in_window.id, self.other_in_window.id})
+
+        self.client.force_authenticate(user=self.user1)
+        forbidden_resp = self.client.get("/api/v1/leaves/?start_date=2026-12-01&end_date=2026-12-10")
+        self.assertEqual(forbidden_resp.status_code, 403)
+
+        emp_resp = self.client.get("/api/v1/leaves/me/?start_date=2026-12-01&end_date=2026-12-10")
+        self.assertEqual(emp_resp.status_code, 200)
+        emp_ids = {row["id"] for row in emp_resp.data["results"]}
+        self.assertEqual(emp_ids, {self.in_window.id})

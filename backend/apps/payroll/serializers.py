@@ -1,8 +1,13 @@
 from datetime import date
+from decimal import Decimal
 
+from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
 from .models import Payroll, PayrollPeriod
+
+OVERTIME_ANOMALY_FLAT_THRESHOLD = Decimal("500.00")
+OVERTIME_ANOMALY_BASIC_RATIO = Decimal("0.15")
 
 
 class PayrollPeriodSerializer(serializers.ModelSerializer):
@@ -80,6 +85,8 @@ class PayrollSerializer(serializers.ModelSerializer):
     gross_salary = serializers.DecimalField(max_digits=12, decimal_places=2, read_only=True)
     total_deductions = serializers.DecimalField(max_digits=12, decimal_places=2, read_only=True)
     net_salary = serializers.DecimalField(max_digits=12, decimal_places=2, read_only=True)
+    is_flagged = serializers.SerializerMethodField()
+    flag_reason = serializers.SerializerMethodField()
 
     class Meta:
         model = Payroll
@@ -104,6 +111,8 @@ class PayrollSerializer(serializers.ModelSerializer):
             "other_deductions",
             "total_deductions",
             "net_salary",
+            "is_flagged",
+            "flag_reason",
             "generated_on",
             "updated_on",
         )
@@ -111,6 +120,22 @@ class PayrollSerializer(serializers.ModelSerializer):
 
     def get_period_label(self, obj) -> str:
         return date(obj.period.year, obj.period.month, 1).strftime("%B %Y")
+
+    @extend_schema_field(serializers.BooleanField())
+    def get_is_flagged(self, obj) -> bool:
+        overtime = obj.overtime_pay or Decimal("0.00")
+        if overtime <= Decimal("0.00"):
+            return False
+        basic = obj.basic_salary or Decimal("0.00")
+        return overtime >= OVERTIME_ANOMALY_FLAT_THRESHOLD or (
+            basic > Decimal("0.00") and overtime >= basic * OVERTIME_ANOMALY_BASIC_RATIO
+        )
+
+    @extend_schema_field(serializers.CharField(allow_null=True))
+    def get_flag_reason(self, obj) -> str | None:
+        if not self.get_is_flagged(obj):
+            return None
+        return f"High Overtime Pay (${obj.overtime_pay:.2f})"
 
     def validate(self, attrs):
         # Manual create/edit (Admin-only correction path — see

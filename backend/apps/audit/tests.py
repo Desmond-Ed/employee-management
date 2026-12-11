@@ -423,6 +423,10 @@ class AuditFilterTests(APITestCase):
         self.assertEqual(row["action"], "update")
         self.assertEqual(row["actor"], self.hr.pk)
         self.assertEqual(row["actor_email"], self.hr.email)
+        self.assertEqual(row["actor_role"], User.Role.HR)
+        self.assertEqual(row["previous_state"], {"salary": "3000.00"})
+        self.assertEqual(row["new_state"], {"salary": "3500.00"})
+        self.assertEqual(row["changed_fields"], ["salary"])
 
     def test_filter_by_actor_and_date_range(self):
         resp = self.client.get(f"/api/v1/audit/?actor={self.admin.pk}")

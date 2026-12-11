@@ -1,5 +1,6 @@
 from django.db import transaction
 from django.utils import timezone
+from django.utils.dateparse import parse_date
 from django_filters.rest_framework import DjangoFilterBackend
 from drf_spectacular.utils import extend_schema
 from rest_framework import filters, viewsets
@@ -38,9 +39,18 @@ class LeaveViewSet(viewsets.ModelViewSet):
             return Leave.objects.none()
         user = self.request.user
         qs = Leave.objects.select_related("employee", "employee__department", "approved_by")
-        if user.role in (User.Role.ADMIN, User.Role.HR):
-            return qs
-        return qs.filter(employee__user_account=user)
+        if user.role not in (User.Role.ADMIN, User.Role.HR):
+            qs = qs.filter(employee__user_account=user)
+
+        start_param = self.request.query_params.get("start_date")
+        end_param = self.request.query_params.get("end_date")
+        if start_param and end_param:
+            range_start = parse_date(start_param)
+            range_end = parse_date(end_param)
+            if range_start and range_end:
+                qs = qs.filter(start_date__lte=range_end, end_date__gte=range_start)
+
+        return qs
 
     def perform_create(self, serializer):
         # Employee is derived server-side, never from the request body —
