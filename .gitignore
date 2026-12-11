@@ -28,3 +28,4 @@ Thumbs.db
 *.log
 .coverage
 htmlcov/
+docs/mockups/
