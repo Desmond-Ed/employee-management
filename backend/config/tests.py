@@ -179,6 +179,29 @@ class ProductionHardeningSettingsTests(APITestCase):
             ["https://ems.example.com", "https://admin.example.com"],
         )
 
+    def test_render_external_hostname_is_added_to_allowed_hosts(self):
+        env = os.environ.copy()
+        env.update(
+            {
+                "DEBUG": "False",
+                "SECRET_KEY": "prod-test-secret-key-that-is-well-over-32-characters",
+                "ALLOWED_HOSTS": "ems.example.com",
+                "RENDER_EXTERNAL_HOSTNAME": "ems-backend-abcd.onrender.com",
+                "DATABASE_URL": "sqlite:///:memory:",
+            }
+        )
+        code = "import json, config.settings as s; print(json.dumps(list(s.ALLOWED_HOSTS)))"
+        proc = subprocess.run(
+            [sys.executable, "-c", code],
+            env=env,
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        hosts = json.loads(proc.stdout.strip())
+        self.assertIn("ems.example.com", hosts)
+        self.assertIn("ems-backend-abcd.onrender.com", hosts)
+
 
 class CeleryPayrollTaskTests(APITestCase):
     def test_celery_app_exported(self):
