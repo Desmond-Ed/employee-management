@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Navigate, useNavigate } from "react-router-dom";
 import { AlertCircle, ArrowRight, CheckCircle2, Lock, ShieldCheck } from "lucide-react";
+import BrandLogo from "../components/ui/BrandLogo";
 import { useAuth } from "../hooks/useAuth";
 
 const ROLE_HOME = {
@@ -71,12 +72,7 @@ export default function LoginPage() {
       {/* Left Brand Panel (Desktop) */}
       <div className="hidden flex-col justify-between border-r border-slate-200 bg-white p-10 text-slate-900 lg:flex xl:p-14">
         <div className="flex items-center gap-3">
-          <div
-            className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-600 text-base font-bold text-white shadow-sm"
-            aria-hidden="true"
-          >
-            E
-          </div>
+          <BrandLogo size={36} variant="light" className="shadow-sm" />
           <div>
             <div className="text-base font-semibold tracking-tight text-slate-900">EMS Portal</div>
             <div className="text-xs text-slate-500">Employee Management System</div>
@@ -116,12 +112,7 @@ export default function LoginPage() {
         <div className="w-full max-w-sm space-y-6">
           {/* Mobile Brand Header */}
           <div className="flex items-center gap-2.5 lg:hidden">
-            <div
-              className="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-600 text-sm font-bold text-white"
-              aria-hidden="true"
-            >
-              E
-            </div>
+            <BrandLogo size={32} variant="light" />
             <div>
               <div className="text-sm font-semibold text-zinc-950">EMS Portal</div>
               <div className="text-xs text-zinc-500">Employee Management System</div>

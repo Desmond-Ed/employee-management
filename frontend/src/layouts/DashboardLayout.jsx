@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import ChangePasswordModal from "../components/ChangePasswordModal";
 import Avatar from "../components/ui/Avatar";
+import BrandLogo from "../components/ui/BrandLogo";
 import CommandPalette from "../components/ui/CommandPalette";
 import { useAuth } from "../hooks/useAuth";
 import api from "../services/api";
@@ -167,12 +168,7 @@ export default function DashboardLayout({ title, subtitle, actions, children }) 
         <div className="flex min-h-0 flex-1 flex-col gap-4">
           <div className="flex items-center justify-between px-1.5 pt-1">
             <div className="flex min-w-0 items-center gap-2.5">
-              <div
-                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-indigo-600 text-sm font-semibold text-white shadow-xs"
-                aria-hidden="true"
-              >
-                E
-              </div>
+              <BrandLogo size={32} variant="light" className="shadow-xs" />
               <div className="min-w-0">
                 <div className="truncate text-sm font-semibold tracking-tight text-slate-900">
                   EMS Portal
