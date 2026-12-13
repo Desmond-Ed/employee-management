@@ -54,37 +54,37 @@ export default function ChangePasswordModal({ onClose }) {
       className="fixed inset-0 z-50 flex items-center justify-center p-4"
     >
       <div
-        className="fixed inset-0 bg-zinc-950/50 backdrop-blur-[1px]"
+        className="fixed inset-0 bg-slate-950/50 backdrop-blur-[1px]"
         onClick={onClose}
         aria-hidden="true"
       />
-      <div className="relative z-10 w-full max-w-md overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-2xl">
-        <div className="flex items-start justify-between gap-3 border-b border-zinc-200 px-5 py-4">
+      <div className="relative z-10 w-full max-w-md overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xl">
+        <div className="flex items-start justify-between gap-3 border-b border-slate-200 px-5 py-4">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-teal-50 text-teal-700 ring-1 ring-teal-200/70">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-indigo-50 text-indigo-700 ring-1 ring-indigo-200/70">
               <KeyRound className="h-4 w-4" aria-hidden="true" />
             </div>
             <div>
-              <h2 id="change-password-title" className="text-sm font-semibold text-zinc-950">
+              <h2 id="change-password-title" className="text-sm font-semibold text-slate-900">
                 Change Password
               </h2>
-              <p className="text-xs text-zinc-500">Update your account password.</p>
+              <p className="text-xs text-slate-500">Update your account password.</p>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close"
-            className="rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700"
+            className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"
           >
-            <X className="h-4 w-4" />
+            <X className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
 
         <form className="space-y-4 p-5" onSubmit={handleSubmit}>
           {error && (
             <div
-              className="flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2.5 text-xs font-medium text-red-700"
+              className="flex items-center gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2.5 text-xs font-medium text-rose-700"
               role="alert"
             >
               <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -93,7 +93,7 @@ export default function ChangePasswordModal({ onClose }) {
           )}
           {success && (
             <div
-              className="flex items-center gap-2 rounded-lg border border-teal-200 bg-teal-50 px-3 py-2.5 text-xs font-medium text-teal-800"
+              className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2.5 text-xs font-medium text-emerald-800"
               role="status"
             >
               <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -102,7 +102,7 @@ export default function ChangePasswordModal({ onClose }) {
           )}
 
           <div className="space-y-1.5">
-            <label className="block text-xs font-medium text-zinc-700" htmlFor="cp-current">
+            <label className="block text-xs font-medium text-slate-700" htmlFor="cp-current">
               Current password
             </label>
             <input
@@ -117,7 +117,7 @@ export default function ChangePasswordModal({ onClose }) {
           </div>
 
           <div className="space-y-1.5">
-            <label className="block text-xs font-medium text-zinc-700" htmlFor="cp-new">
+            <label className="block text-xs font-medium text-slate-700" htmlFor="cp-new">
               New password
             </label>
             <input
@@ -133,7 +133,7 @@ export default function ChangePasswordModal({ onClose }) {
           </div>
 
           <div className="space-y-1.5">
-            <label className="block text-xs font-medium text-zinc-700" htmlFor="cp-confirm">
+            <label className="block text-xs font-medium text-slate-700" htmlFor="cp-confirm">
               Confirm new password
             </label>
             <input
@@ -152,14 +152,14 @@ export default function ChangePasswordModal({ onClose }) {
             <button
               type="button"
               onClick={onClose}
-              className="rounded-lg border border-zinc-300 bg-white px-3.5 py-2 text-xs font-medium text-zinc-700 hover:bg-zinc-50"
+              className="rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={submitting}
-              className="rounded-lg bg-teal-700 px-3.5 py-2 text-xs font-semibold text-white hover:bg-teal-800 disabled:opacity-55"
+              className="rounded-lg bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-indigo-700 disabled:opacity-55"
             >
               {submitting ? "Updating..." : "Update password"}
             </button>

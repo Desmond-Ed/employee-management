@@ -9,11 +9,11 @@ const VARIANT_STYLES = {
   },
   error: {
     icon: AlertCircle,
-    iconClass: "text-red-400",
+    iconClass: "text-rose-400",
   },
   info: {
     icon: Info,
-    iconClass: "text-teal-400",
+    iconClass: "text-indigo-400",
   },
 };
 
@@ -87,7 +87,7 @@ export function ToastProvider({ children, defaultDuration = 4000 }) {
             <div
               key={item.id}
               role={item.variant === "error" ? "alert" : "status"}
-              className="pointer-events-auto flex items-center gap-2.5 rounded-xl border border-zinc-800 bg-zinc-950 px-3.5 py-2.5 text-xs font-medium text-zinc-100 shadow-xl"
+              className="pointer-events-auto flex items-center gap-2.5 rounded-xl border border-slate-800 bg-slate-900 px-3.5 py-2.5 text-xs font-medium text-slate-100 shadow-xl"
             >
               <Icon className={`h-4 w-4 shrink-0 ${style.iconClass}`} aria-hidden="true" />
               <span className="flex-1 leading-snug">{item.message}</span>
@@ -95,9 +95,9 @@ export function ToastProvider({ children, defaultDuration = 4000 }) {
                 type="button"
                 onClick={() => dismissToast(item.id)}
                 aria-label="Dismiss notification"
-                className="rounded p-1 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100"
+                className="inline-flex h-7 w-7 items-center justify-center rounded-md text-slate-400 transition-colors hover:bg-slate-800 hover:text-slate-100"
               >
-                <X className="h-3.5 w-3.5" />
+                <X className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
             </div>
           );

@@ -318,17 +318,35 @@ export default function AuditLogPage() {
               ? "No audit events match the selected filters."
               : "Changes to audited records will appear here automatically."
           }
+          emptyAction={
+            hasFilters ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setModelFilter("");
+                  setActionFilter("");
+                  setDateFrom("");
+                  setDateTo("");
+                  setPage(1);
+                }}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50"
+              >
+                <X className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Reset filters</span>
+              </button>
+            ) : null
+          }
           onRetry={loadLogs}
         >
           <table className="block w-full text-left text-[13px] md:table">
             <thead className="hidden border-b border-slate-200 bg-slate-50 text-[11px] font-semibold uppercase tracking-wider text-slate-500 md:table-header-group">
               <tr>
-                <th className="px-5 py-3">Timestamp</th>
-                <th className="px-5 py-3">Actor</th>
-                <th className="px-5 py-3">Action</th>
-                <th className="px-5 py-3">Model</th>
-                <th className="px-5 py-3">Record</th>
-                <th className="px-5 py-3 text-right">Diff View</th>
+                <th scope="col" className="px-5 py-3">Timestamp</th>
+                <th scope="col" className="px-5 py-3">Actor</th>
+                <th scope="col" className="px-5 py-3">Action</th>
+                <th scope="col" className="px-5 py-3">Model</th>
+                <th scope="col" className="px-5 py-3">Record</th>
+                <th scope="col" className="px-5 py-3 text-right">Diff View</th>
               </tr>
             </thead>
             <tbody className="block divide-y divide-slate-200 md:table-row-group md:divide-slate-100">

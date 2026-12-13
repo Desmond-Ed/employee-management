@@ -79,7 +79,7 @@ export default function EmployeeDashboard() {
           type="button"
           onClick={reload}
           disabled={loading}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 transition-colors hover:bg-zinc-50 disabled:opacity-55"
+          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 disabled:opacity-55"
         >
           <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} aria-hidden="true" />
           <span>Refresh</span>
@@ -155,7 +155,7 @@ export default function EmployeeDashboard() {
                         type="button"
                         disabled={attendanceBusy || Boolean(att?.checked_in_today)}
                         onClick={() => handleAttendanceAction("check-in", "Checked in for today.")}
-                        className="inline-flex items-center gap-1.5 rounded-lg bg-teal-700 px-3.5 py-2 text-xs font-semibold text-white hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-50"
+                        className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50"
                       >
                         <LogIn className="h-3.5 w-3.5" aria-hidden="true" />
                         <span>
@@ -182,7 +182,7 @@ export default function EmployeeDashboard() {
 
                   {attendanceMessage && (
                     <div
-                      className="mt-4 flex items-center gap-2 rounded-lg border border-teal-200 bg-teal-50 px-3 py-2 text-xs font-medium text-teal-800"
+                      className="mt-4 flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-800"
                       role="status"
                     >
                       <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -209,7 +209,7 @@ export default function EmployeeDashboard() {
                 <article className="flex flex-col justify-between gap-3 rounded-xl border border-zinc-200/90 bg-white p-4 shadow-xs">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-medium text-zinc-500">Attendance This Month</span>
-                    <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-teal-50 text-teal-700 ring-1 ring-teal-200/60">
+                    <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-50 text-indigo-700 ring-1 ring-indigo-200/60">
                       <Clock className="h-4 w-4" aria-hidden="true" />
                     </span>
                   </div>
@@ -254,7 +254,7 @@ export default function EmployeeDashboard() {
               <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
                 <section className="overflow-hidden rounded-xl border border-zinc-200/90 bg-white shadow-xs">
                   <div className="flex items-start gap-3 border-b border-zinc-200/80 px-5 py-4">
-                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-teal-50 text-teal-700 ring-1 ring-teal-200/70">
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-indigo-50 text-indigo-700 ring-1 ring-indigo-200/70">
                       <CalendarDays className="h-4 w-4" aria-hidden="true" />
                     </div>
                     <div>
@@ -288,7 +288,7 @@ export default function EmployeeDashboard() {
                           >
                             <div className="flex items-center justify-between gap-2">
                               <div className="flex items-center gap-2">
-                                <span className="inline-flex items-center rounded-md bg-teal-50 px-2 py-0.5 text-xs font-semibold capitalize text-teal-800 ring-1 ring-inset ring-teal-200/70">
+                                <span className="inline-flex items-center rounded-md bg-indigo-50 px-2 py-0.5 text-xs font-semibold capitalize text-indigo-700 ring-1 ring-inset ring-indigo-200/70">
                                   {item.leave_type}
                                 </span>
                                 <span className="font-mono text-xs text-zinc-400">{item.year}</span>
@@ -300,9 +300,9 @@ export default function EmployeeDashboard() {
                                 / {item.allocated_days} days left
                               </div>
                             </div>
-                            <div className="h-2 w-full overflow-hidden rounded-full bg-zinc-100">
+                            <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100">
                               <div
-                                className="h-full rounded-full bg-teal-600 transition-all"
+                                className="h-full rounded-full bg-indigo-600 transition-all"
                                 style={{ width: `${remainingPct}%` }}
                               />
                             </div>
@@ -365,11 +365,11 @@ export default function EmployeeDashboard() {
                             ${formatMoney(latestPayroll.total_deductions)}
                           </span>
                         </div>
-                        <div className="rounded-lg border border-teal-200/80 bg-teal-50/50 p-3">
-                          <span className="block text-[11px] font-medium uppercase tracking-wider text-teal-800">
+                        <div className="rounded-lg border border-indigo-200/80 bg-indigo-50/50 p-3">
+                          <span className="block text-[11px] font-medium uppercase tracking-wider text-indigo-800">
                             Net Salary
                           </span>
-                          <span className="mt-1 block font-mono text-base font-semibold text-teal-900">
+                          <span className="mt-1 block font-mono text-base font-semibold text-indigo-950">
                             ${formatMoney(latestPayroll.net_salary)}
                           </span>
                         </div>
@@ -379,7 +379,7 @@ export default function EmployeeDashboard() {
                         type="button"
                         disabled={downloadingSlip}
                         onClick={() => handleDownloadPayslip(latestPayroll.id)}
-                        className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-zinc-950 px-4 py-2.5 text-xs font-semibold text-white hover:bg-zinc-800 disabled:opacity-55 sm:w-auto"
+                        className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-indigo-600 px-4 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-indigo-700 disabled:opacity-55 sm:w-auto"
                       >
                         <Download className="h-3.5 w-3.5" aria-hidden="true" />
                         <span>

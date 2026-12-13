@@ -61,6 +61,7 @@ export default function EmployeesPage() {
 
   // View & Filters
   const [viewMode, setViewMode] = useState("table");
+  const [tableDensity, setTableDensity] = useState("comfortable"); // "comfortable" | "compact"
   const [searchFilter, setSearchFilter] = useState("");
   const [departmentFilter, setDepartmentFilter] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
@@ -469,6 +470,7 @@ export default function EmployeesPage() {
                       <button
                         key={opt.label}
                         type="button"
+                        aria-pressed={statusFilter === opt.value}
                         onClick={() => setStatusFilter(opt.value)}
                         className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
                           statusFilter === opt.value
@@ -480,6 +482,33 @@ export default function EmployeesPage() {
                       </button>
                     ))}
                   </div>
+
+                  {viewMode === "table" && (
+                    <div
+                      className="hidden rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-xs md:inline-flex"
+                      role="group"
+                      aria-label="Table row density"
+                    >
+                      {[
+                        { value: "comfortable", label: "Comfortable" },
+                        { value: "compact", label: "Compact" },
+                      ].map((opt) => (
+                        <button
+                          key={opt.value}
+                          type="button"
+                          aria-pressed={tableDensity === opt.value}
+                          onClick={() => setTableDensity(opt.value)}
+                          className={`rounded-md px-2 py-1 text-xs font-medium transition-colors ${
+                            tableDensity === opt.value
+                              ? "bg-white text-slate-900 shadow-xs"
+                              : "text-slate-500 hover:text-slate-800"
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+                  )}
 
                   {hasFilters && (
                     <button
@@ -556,6 +585,31 @@ export default function EmployeesPage() {
                 hasFilters
                   ? "No employee records match your current filters."
                   : "Click Add Employee to create the first staff profile."
+              }
+              emptyAction={
+                hasFilters ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSearchFilter("");
+                      setDepartmentFilter("");
+                      setStatusFilter("");
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50"
+                  >
+                    <X className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Reset filters</span>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={openCreateDrawer}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-indigo-700"
+                  >
+                    <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Add Employee</span>
+                  </button>
+                )
               }
               onRetry={loadEmployees}
             >
@@ -637,17 +691,18 @@ export default function EmployeesPage() {
                 <table className="block w-full text-left text-[13px] md:table">
                   <thead className="hidden border-b border-slate-200 bg-slate-50 text-[11px] font-semibold uppercase tracking-wider text-slate-500 md:table-header-group">
                     <tr>
-                      <th className="px-5 py-3">Employee</th>
-                      <th className="px-5 py-3">Role &amp; Team</th>
-                      <th className="px-5 py-3">Status</th>
-                      <th className="px-5 py-3">Compensation</th>
-                      <th className="px-5 py-3">Date Joined</th>
-                      <th className="px-5 py-3 text-right">Actions</th>
+                      <th scope="col" className="px-5 py-3">Employee</th>
+                      <th scope="col" className="px-5 py-3">Role &amp; Team</th>
+                      <th scope="col" className="px-5 py-3">Status</th>
+                      <th scope="col" className="px-5 py-3">Compensation</th>
+                      <th scope="col" className="px-5 py-3">Date Joined</th>
+                      <th scope="col" className="px-5 py-3 text-right">Actions</th>
                     </tr>
                   </thead>
                   <tbody className="block divide-y divide-slate-200 md:table-row-group md:divide-slate-100">
                     {employees.map((emp) => {
                       const isSelected = selectedEmployee?.id === emp.id;
+                      const cellPy = tableDensity === "compact" ? "md:py-2" : "md:py-3.5";
                       return (
                         <tr
                           key={emp.id}
@@ -658,7 +713,7 @@ export default function EmployeesPage() {
                               : "hover:bg-slate-50/70"
                           }`}
                         >
-                          <td className="block pb-1 md:table-cell md:px-5 md:py-3.5">
+                          <td className={`block pb-1 md:table-cell md:px-5 ${cellPy}`}>
                             <div className="flex items-center gap-2.5">
                               <Avatar name={emp.name} email={emp.email} size="sm" />
                               <div className="min-w-0">
@@ -669,7 +724,7 @@ export default function EmployeesPage() {
                               </div>
                             </div>
                           </td>
-                          <td className="flex items-center justify-between gap-3 py-0.5 md:table-cell md:px-5 md:py-3.5">
+                          <td className={`flex items-center justify-between gap-3 py-0.5 md:table-cell md:px-5 ${cellPy}`}>
                             <span className="text-[11px] font-medium uppercase tracking-wider text-slate-400 md:hidden">
                               Role &amp; Team
                             </span>
@@ -682,7 +737,7 @@ export default function EmployeesPage() {
                               </span>
                             </div>
                           </td>
-                          <td className="flex items-center justify-between gap-3 py-0.5 md:table-cell md:px-5 md:py-3.5">
+                          <td className={`flex items-center justify-between gap-3 py-0.5 md:table-cell md:px-5 ${cellPy}`}>
                             <span className="text-[11px] font-medium uppercase tracking-wider text-slate-400 md:hidden">
                               Status
                             </span>
@@ -695,13 +750,13 @@ export default function EmployeesPage() {
                               {emp.status}
                             </span>
                           </td>
-                          <td className="flex items-center justify-between gap-3 py-0.5 font-mono font-medium tabular-nums text-slate-900 md:table-cell md:px-5 md:py-3.5">
+                          <td className={`flex items-center justify-between gap-3 py-0.5 font-mono font-medium tabular-nums text-slate-900 md:table-cell md:px-5 ${cellPy}`}>
                             <span className="font-sans text-[11px] font-medium uppercase tracking-wider text-slate-400 md:hidden">
                               Compensation
                             </span>
                             <span>${formatMoney(emp.salary)}</span>
                           </td>
-                          <td className="flex items-center justify-between gap-3 py-0.5 font-mono text-xs tabular-nums text-slate-600 md:table-cell md:px-5 md:py-3.5">
+                          <td className={`flex items-center justify-between gap-3 py-0.5 font-mono text-xs tabular-nums text-slate-600 md:table-cell md:px-5 ${cellPy}`}>
                             <span className="font-sans text-[11px] font-medium uppercase tracking-wider text-slate-400 md:hidden">
                               Date Joined
                             </span>
@@ -709,7 +764,7 @@ export default function EmployeesPage() {
                           </td>
                           <td
                             onClick={(e) => e.stopPropagation()}
-                            className="flex items-center justify-end gap-2 border-t border-slate-100 pt-2.5 md:table-cell md:border-t-0 md:px-5 md:py-3.5 md:text-right"
+                            className={`flex items-center justify-end gap-2 border-t border-slate-100 pt-2.5 md:table-cell md:border-t-0 md:px-5 ${cellPy} md:text-right`}
                           >
                             <div className="inline-flex items-center gap-1.5">
                               <button
