@@ -3,6 +3,7 @@ import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { usePdfBlob } from "../../hooks/usePdfBlob";
 import api from "../../services/api";
+import BrandLogo from "./BrandLogo";
 import CommandPalette from "./CommandPalette";
 import ProgressRing from "./ProgressRing";
 
@@ -110,5 +111,25 @@ describe("Phase 20A Shared Primitives", () => {
     expect(screen.queryByText("Users")).not.toBeInTheDocument();
     expect(screen.queryByText("Audit Log")).not.toBeInTheDocument();
     expect(screen.getByText("Leaves")).toBeInTheDocument();
+  });
+
+  it("BrandLogo renders Horizon Layers SVG with unique gradient IDs across variants", () => {
+    const { container } = render(
+      <div>
+        <BrandLogo size={32} variant="light" />
+        <BrandLogo size={36} variant="dark" />
+      </div>,
+    );
+
+    const svgs = container.querySelectorAll("svg");
+    expect(svgs).toHaveLength(2);
+    expect(svgs[0]).toHaveAttribute("width", "32");
+    expect(svgs[1]).toHaveAttribute("width", "36");
+
+    const gradientIds = Array.from(container.querySelectorAll("linearGradient")).map((el) =>
+      el.getAttribute("id"),
+    );
+    expect(gradientIds).toHaveLength(4);
+    expect(new Set(gradientIds).size).toBe(4);
   });
 });
