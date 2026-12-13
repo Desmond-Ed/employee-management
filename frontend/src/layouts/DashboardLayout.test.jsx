@@ -73,4 +73,17 @@ describe("DashboardLayout RBAC navigation", () => {
     fireEvent.click(screen.getByRole("button", { name: "Close navigation menu" }));
     expect(screen.queryByRole("dialog", { name: "Mobile navigation menu" })).not.toBeInTheDocument();
   });
+
+  it("renders a skip-to-main-content link and GitHub source link", () => {
+    renderLayout("employee");
+    const skipLink = screen.getByRole("link", { name: "Skip to main content" });
+    expect(skipLink).toHaveAttribute("href", "#main-content");
+    expect(screen.getByRole("main")).toHaveAttribute("id", "main-content");
+
+    const githubLink = screen.getByRole("link", { name: "View source on GitHub" });
+    expect(githubLink).toHaveAttribute(
+      "href",
+      "https://github.com/Desmond-Ed/employee-management",
+    );
+  });
 });

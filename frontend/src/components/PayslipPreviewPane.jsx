@@ -68,9 +68,9 @@ export default function PayslipPreviewPane({
                 type="button"
                 aria-label="Zoom out"
                 onClick={() => setZoom((z) => Math.max(75, z - 25))}
-                className="rounded p-1 text-slate-600 hover:bg-white"
+                className="inline-flex h-7 w-7 items-center justify-center rounded text-slate-600 transition-colors hover:bg-white"
               >
-                <Minus className="h-3 w-3" aria-hidden="true" />
+                <Minus className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
               <span className="px-2 font-mono text-[11px] tabular-nums text-slate-700">
                 {zoom}%
@@ -79,9 +79,9 @@ export default function PayslipPreviewPane({
                 type="button"
                 aria-label="Zoom in"
                 onClick={() => setZoom((z) => Math.min(150, z + 25))}
-                className="rounded p-1 text-slate-600 hover:bg-white"
+                className="inline-flex h-7 w-7 items-center justify-center rounded text-slate-600 transition-colors hover:bg-white"
               >
-                <Plus className="h-3 w-3" aria-hidden="true" />
+                <Plus className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
             </div>
 

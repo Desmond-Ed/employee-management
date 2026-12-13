@@ -119,11 +119,11 @@ export default function AdminDashboard() {
             <table className="block w-full text-left text-[13px] md:table">
               <thead className="hidden border-b border-slate-200 bg-slate-50 text-[11px] font-semibold uppercase tracking-wider text-slate-500 md:table-header-group">
                 <tr>
-                  <th className="px-5 py-3">Timestamp</th>
-                  <th className="px-5 py-3">Actor</th>
-                  <th className="px-5 py-3">Action</th>
-                  <th className="px-5 py-3">Model</th>
-                  <th className="px-5 py-3">Record</th>
+                  <th scope="col" className="px-5 py-3">Timestamp</th>
+                  <th scope="col" className="px-5 py-3">Actor</th>
+                  <th scope="col" className="px-5 py-3">Action</th>
+                  <th scope="col" className="px-5 py-3">Model</th>
+                  <th scope="col" className="px-5 py-3">Record</th>
                 </tr>
               </thead>
               <tbody className="block divide-y divide-slate-200 md:table-row-group md:divide-slate-100">

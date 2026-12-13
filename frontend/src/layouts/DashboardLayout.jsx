@@ -6,6 +6,7 @@ import {
   Building2,
   CalendarDays,
   Clock,
+  ExternalLink,
   KeyRound,
   LayoutDashboard,
   LogOut,
@@ -65,11 +66,16 @@ export default function DashboardLayout({ title, subtitle, actions, children }) 
 
   useEffect(() => {
     if (!mobileMenuOpen) return undefined;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
     function handleKeyDown(e) {
       if (e.key === "Escape") setMobileMenuOpen(false);
     }
     window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener("keydown", handleKeyDown);
+    };
   }, [mobileMenuOpen]);
 
   useEffect(() => {
@@ -181,9 +187,9 @@ export default function DashboardLayout({ title, subtitle, actions, children }) 
                 type="button"
                 onClick={() => setMobileMenuOpen(false)}
                 aria-label="Close navigation menu"
-                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-700"
               >
-                <X className="h-4 w-4" />
+                <X className="h-4 w-4" aria-hidden="true" />
               </button>
             ) : (
               <span className={`rounded-md px-1.5 py-0.5 text-[11px] font-medium ${meta.pillClass}`}>
@@ -255,6 +261,16 @@ export default function DashboardLayout({ title, subtitle, actions, children }) 
               <span>Sign out</span>
             </button>
           </div>
+
+          <a
+            href="https://github.com/Desmond-Ed/employee-management"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex items-center justify-center gap-1.5 rounded-lg px-2 py-1 text-[11px] font-medium text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-800"
+          >
+            <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>View source on GitHub</span>
+          </a>
         </div>
       </div>
     );
@@ -262,6 +278,13 @@ export default function DashboardLayout({ title, subtitle, actions, children }) 
 
   return (
     <div className={`flex min-h-screen bg-slate-50 text-slate-900 ${meta.className}`}>
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[60] focus:rounded-lg focus:bg-indigo-600 focus:px-3.5 focus:py-2 focus:text-xs focus:font-semibold focus:text-white focus:shadow-lg"
+      >
+        Skip to main content
+      </a>
+
       {/* Desktop Sticky Light Sidebar */}
       <aside className="hidden lg:block lg:w-64 lg:shrink-0">
         <div className="sticky top-0 h-screen border-r border-slate-200">
@@ -291,14 +314,14 @@ export default function DashboardLayout({ title, subtitle, actions, children }) 
       {/* Main Content Column */}
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/90 px-4 py-3.5 backdrop-blur-md sm:px-6 lg:px-8">
-          <div className="mx-auto flex max-w-7xl items-center justify-between gap-3">
+          <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3">
             <div className="flex min-w-0 items-center gap-3">
               <button
                 type="button"
                 onClick={() => setMobileMenuOpen(true)}
                 aria-label="Open navigation menu"
                 aria-expanded={mobileMenuOpen}
-                className="inline-flex items-center justify-center rounded-lg border border-slate-200 bg-white p-2 text-slate-700 hover:bg-slate-50 lg:hidden"
+                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 lg:hidden"
               >
                 <Menu className="h-4 w-4" aria-hidden="true" />
               </button>
@@ -314,12 +337,12 @@ export default function DashboardLayout({ title, subtitle, actions, children }) 
               </div>
             </div>
 
-            <div className="flex shrink-0 items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
                 onClick={() => setCommandOpen(true)}
                 aria-label="Quick search"
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-100 lg:hidden"
+                className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-100 lg:hidden"
               >
                 <Search className="h-3.5 w-3.5" aria-hidden="true" />
                 <span className="hidden sm:inline">Search</span>
@@ -334,7 +357,11 @@ export default function DashboardLayout({ title, subtitle, actions, children }) 
           </div>
         </header>
 
-        <main className="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-6 px-4 py-6 sm:px-6 lg:px-8">
+        <main
+          id="main-content"
+          tabIndex={-1}
+          className="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-6 px-4 py-6 focus:outline-none sm:px-6 lg:px-8"
+        >
           {children}
         </main>
       </div>

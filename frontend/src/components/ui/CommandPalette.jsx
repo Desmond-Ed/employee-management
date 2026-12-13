@@ -133,9 +133,9 @@ export default function CommandPalette({ open, onOpenChange, role }) {
               type="button"
               onClick={() => onOpenChange(false)}
               aria-label="Close command palette"
-              className="rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+              className="inline-flex h-7 w-7 items-center justify-center rounded-md text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-600"
             >
-              <X className="h-4 w-4" />
+              <X className="h-4 w-4" aria-hidden="true" />
             </button>
           </div>
 
