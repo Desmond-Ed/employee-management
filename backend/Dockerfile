@@ -34,6 +34,8 @@ RUN SECRET_KEY=build-only-placeholder-key-at-least-32-bytes \
     DATABASE_URL=sqlite:///:memory: \
     python manage.py collectstatic --noinput
 
+RUN sed -i 's/\r$//' /app/entrypoint.sh && chmod +x /app/entrypoint.sh
+
 RUN adduser --disabled-password --gecos "" appuser \
     && chown -R appuser:appuser /app
 

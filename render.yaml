@@ -6,10 +6,12 @@ services:
     dockerfilePath: ./backend/Dockerfile
     dockerContext: ./backend
     healthCheckPath: /health/
-    dockerCommand: sh -c "python manage.py migrate --noinput && python manage.py seed_ems_data --force && gunicorn config.wsgi:application --bind 0.0.0.0:$PORT --workers 2 --timeout 60 --access-logfile - --error-logfile -"
+    dockerCommand: /app/entrypoint.sh
     envVars:
       - key: DEBUG
         value: "False"
+      - key: SEED_DEMO_DATA
+        value: "True"
       - key: CELERY_TASK_ALWAYS_EAGER
         value: "True"
       - key: SECURE_SSL_REDIRECT

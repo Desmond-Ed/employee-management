@@ -63,6 +63,9 @@ ALLOWED_HOSTS = [
     for h in os.environ.get("ALLOWED_HOSTS", "localhost,127.0.0.1").split(",")
     if h.strip()
 ]
+_render_external_hostname = os.environ.get("RENDER_EXTERNAL_HOSTNAME", "").strip()
+if _render_external_hostname and _render_external_hostname not in ALLOWED_HOSTS:
+    ALLOWED_HOSTS.append(_render_external_hostname)
 
 # ---------------------------------------------------------------------------
 # Applications
