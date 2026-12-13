@@ -1,8 +1,18 @@
 # Employee Management System
 
+[![CI](https://github.com/Desmond-Ed/employee-management/actions/workflows/ci.yml/badge.svg)](https://github.com/Desmond-Ed/employee-management/actions/workflows/ci.yml)
+[![Live Demo](https://img.shields.io/badge/Live%20Demo-Vercel-000000?logo=vercel&logoColor=white)](https://employee-management-woad-seven.vercel.app)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+
 A single-tenant, role-based Employee Management Platform built with **Django + Django REST Framework**, **PostgreSQL**, **Redis + Celery**, and **React (Vite)**.
 
 Three roles (**Admin**, **HR**, **Employee**) share one codebase. Role is always read from the authenticated user's account (`request.user.role`), never selected by the client.
+
+## Live Production Demo
+
+- **Web App (Vercel):** [https://employee-management-woad-seven.vercel.app](https://employee-management-woad-seven.vercel.app)
+- **REST API (Render Free):** `https://ems-backend-0206.onrender.com/api/v1/` *(note: Render free tier may take ~20–30s on first cold wake-up)*
+- Use the on-screen **Demo Quick-Fill** switcher on the login page to explore **Admin**, **HR**, and **Employee** views (dashboards, `⌘K` command palette, employee dossier, leave workflows, payroll PDF payslips, CSV exports, and forensic audit logs).
 
 ## Stack
 
