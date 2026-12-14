@@ -270,7 +270,7 @@ export default function DepartmentsPage() {
                       <span className="text-[11px] font-medium uppercase tracking-wider text-zinc-400 md:hidden">
                         Manager
                       </span>
-                      <span>{dept.manager_name || "—"}</span>
+                      <span>{dept.manager_name || "-"}</span>
                     </td>
                     <td className="flex items-center justify-between gap-3 py-0.5 font-mono text-zinc-700 md:table-cell md:px-5 md:py-3">
                       <span className="font-sans text-[11px] font-medium uppercase tracking-wider text-zinc-400 md:hidden">
@@ -376,7 +376,7 @@ export default function DepartmentsPage() {
                     <option value="">No manager assigned</option>
                     {employees.map((emp) => (
                       <option key={emp.id} value={String(emp.id)}>
-                        {emp.employee_code} — {emp.name}
+                        {emp.employee_code} - {emp.name}
                       </option>
                     ))}
                   </select>

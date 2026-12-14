@@ -400,7 +400,7 @@ export default function EmployeesPage() {
                           Phone
                         </dt>
                         <dd className="mt-1 text-sm font-medium text-slate-800">
-                          {profile.phone || "—"}
+                          {profile.phone || "-"}
                         </dd>
                       </div>
                       <div>
@@ -416,7 +416,7 @@ export default function EmployeesPage() {
                           Date of Joining
                         </dt>
                         <dd className="mt-1 font-mono text-sm font-medium tabular-nums text-slate-800">
-                          {profile.date_of_joining || "—"}
+                          {profile.date_of_joining || "-"}
                         </dd>
                       </div>
                       <div>
@@ -730,7 +730,7 @@ export default function EmployeesPage() {
                             </span>
                             <div>
                               <div className="font-medium text-slate-800">
-                                {emp.designation || "—"}
+                                {emp.designation || "-"}
                               </div>
                               <span className="mt-0.5 inline-flex rounded-md bg-indigo-50 px-1.5 py-0.5 text-[11px] font-medium text-indigo-700">
                                 {emp.department_name || "Unassigned"}
@@ -760,7 +760,7 @@ export default function EmployeesPage() {
                             <span className="font-sans text-[11px] font-medium uppercase tracking-wider text-slate-400 md:hidden">
                               Date Joined
                             </span>
-                            <span>{emp.date_of_joining || "—"}</span>
+                            <span>{emp.date_of_joining || "-"}</span>
                           </td>
                           <td
                             onClick={(e) => e.stopPropagation()}

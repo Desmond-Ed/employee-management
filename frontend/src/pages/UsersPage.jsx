@@ -390,13 +390,13 @@ export default function UsersPage() {
                             !employees.some((emp) => emp.id === row.employee) && (
                               <option value={String(row.employee)}>
                                 {row.employee_code
-                                  ? `${row.employee_code} — ${row.employee_name || "Linked"}`
+                                  ? `${row.employee_code} - ${row.employee_name || "Linked"}`
                                   : `Employee #${row.employee}`}
                               </option>
                             )}
                           {employees.map((emp) => (
                             <option key={emp.id} value={String(emp.id)}>
-                              {emp.employee_code} — {emp.name}
+                              {emp.employee_code} - {emp.name}
                             </option>
                           ))}
                         </select>
@@ -597,7 +597,7 @@ export default function UsersPage() {
                 <option value="">Unlinked</option>
                 {employees.map((emp) => (
                   <option key={emp.id} value={String(emp.id)}>
-                    {emp.employee_code} — {emp.name}
+                    {emp.employee_code} - {emp.name}
                   </option>
                 ))}
               </select>

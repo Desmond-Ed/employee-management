@@ -54,7 +54,7 @@ class PayrollPeriodSerializer(serializers.ModelSerializer):
 
 class PayrollPeriodCreateSerializer(serializers.ModelSerializer):
     """Create-only shape. `status` always starts at draft and is never
-    client-settable — it only moves forward through the generate/process/
+    client-settable; it only moves forward through the generate/process/
     mark-paid actions below, never via a direct PATCH to `status`."""
 
     class Meta:
@@ -138,7 +138,7 @@ class PayrollSerializer(serializers.ModelSerializer):
         return f"High Overtime Pay (${obj.overtime_pay:.2f})"
 
     def validate(self, attrs):
-        # Manual create/edit (Admin-only correction path — see
+        # Manual create/edit (Admin-only correction path; see
         # permissions.py) still isn't allowed to touch a locked period.
         if self.instance is not None:
             current_period = self.instance.period

@@ -5,8 +5,8 @@ The RBAC matrix (design doc, Section 5) only has one attendance row:
 "Attendance check-in/out: N/A (Admin) / N/A (HR) / Self (Employee)". That's
 explicit about check-in/out being Employee self-service and not something
 Admin/HR do. Everything else here is a reasonable extension of that, since
-the matrix doesn't cover generic attendance CRUD — flagged inline below
-rather than silently assumed.
+the matrix doesn't cover generic attendance CRUD (flagged inline below
+rather than silently assumed).
 """
 
 from rest_framework.permissions import SAFE_METHODS, BasePermission
@@ -26,7 +26,7 @@ class AttendancePermission(BasePermission):
 
         if action in SELF_SERVICE_ACTIONS:
             # Matrix: check-in/out is Employee-only, self only. Requires an
-            # actual linked Employee record, not just the role — an Admin
+            # actual linked Employee record, not just the role; an Admin
             # or HR account with role=EMPLOYEE-shaped data isn't possible
             # here, but an Employee account with no linked Employee yet
             # (e.g. mid-onboarding) shouldn't be able to check in either.
@@ -34,7 +34,7 @@ class AttendancePermission(BasePermission):
 
         if action == "list" or action == "monthly_report":
             # Base /attendance/ list and the monthly report are Admin/HR
-            # only per the design doc's endpoint list — Employee uses
+            # only per the design doc's endpoint list; Employee uses
             # /attendance/me/ instead, not a scoped version of this.
             return user.role in (User.Role.ADMIN, User.Role.HR)
 
@@ -46,7 +46,7 @@ class AttendancePermission(BasePermission):
             # manual attendance correction, outside the check-in/out
             # flow) is restricted to Admin only. This is an addition
             # beyond the spec, made because real attendance systems need
-            # a correction path — flagging it explicitly rather than
+            # a correction path; flagging it explicitly rather than
             # inventing it silently.
             return user.role == User.Role.ADMIN
 

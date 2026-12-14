@@ -4,14 +4,14 @@
 
 Every user has a single `role` on `accounts.User`:
 
-- **`admin`** — Full organizational, user management, payroll, correction, and audit access.
-- **`hr`** — Day-to-day workforce operations (employees, leave decisions, payroll batches, performance reviews, reports). Cannot delete employees/departments, manage user accounts, perform manual record overrides, or view audit logs.
-- **`employee`** — Self-service access strictly scoped to their own linked `Employee` record (`user.employee`).
+- **`admin`**: Full organizational, user management, payroll, correction, and audit access.
+- **`hr`**: Day-to-day workforce operations (employees, leave decisions, payroll batches, performance reviews, reports). Cannot delete employees/departments, manage user accounts, perform manual record overrides, or view audit logs.
+- **`employee`**: Self-service access strictly scoped to their own linked `Employee` record (`user.employee`).
 
 ### Non-Negotiable Security Rules
 
 1. **Single source of truth**: Role is always read from `request.user.role` via `apps/accounts/permissions.py`. Client-supplied role fields are ignored on public registration (always creates `employee`).
-2. **No Django Groups mirroring**: Roles are enforced directly via DRF permission classes (`IsAdmin`, `IsAdminOrHR`, `IsAdminOrHRReadOnlyElse`, `IsOwnerOrAdminHR` subclasses) — see [ADR 0003](adr/0003-role-field-over-django-groups.md).
+2. **No Django Groups mirroring**: Roles are enforced directly via DRF permission classes (`IsAdmin`, `IsAdminOrHR`, `IsAdminOrHRReadOnlyElse`, `IsOwnerOrAdminHR` subclasses); see [ADR 0003](adr/0003-role-field-over-django-groups.md).
 3. **Object-level isolation**: On every "own record only" resource (`employees`, `attendance`, `leaves`, `payroll`, `performance`, `notifications`), queryset scoping and object-level permission checks guarantee an Employee can never read or mutate another employee's data. Accessing another employee's record returns `404` (queryset-filtered) or `403`.
 4. **Admin self-lockout guard**: On `PATCH /api/v1/auth/users/{id}/`, an Admin cannot demote their own `role` or set their own `is_active=False` (returns `400`).
 5. **Backend enforces, frontend mirrors**: `ProtectedRoute` in `frontend/src/components/ProtectedRoute.jsx` gates UI routes for UX, but every API endpoint enforces authorization independently.
@@ -67,7 +67,7 @@ Every **No** cell is expected to have an automated backend test asserting `403 F
 
 ## Shared Permission Classes (`apps/accounts/permissions.py`)
 
-- `IsAdmin` — Requires `request.user.is_authenticated` and `request.user.role == "admin"`.
-- `IsAdminOrHR` — Requires `request.user.role in ("admin", "hr")`.
-- `IsAdminOrHRReadOnlyElse` — Safe methods (`GET`, `HEAD`, `OPTIONS`) for authenticated users; write methods restricted to `admin`.
-- `IsOwnerOrAdminHR` — Abstract object-level permission; allows `admin`/`hr`, otherwise delegates to `get_owner_user(obj) == request.user`. Domain apps subclass this to resolve ownership cleanly.
+- `IsAdmin`: Requires `request.user.is_authenticated` and `request.user.role == "admin"`.
+- `IsAdminOrHR`: Requires `request.user.role in ("admin", "hr")`.
+- `IsAdminOrHRReadOnlyElse`: Safe methods (`GET`, `HEAD`, `OPTIONS`) for authenticated users; write methods restricted to `admin`.
+- `IsOwnerOrAdminHR`: Abstract object-level permission; allows `admin`/`hr`, otherwise delegates to `get_owner_user(obj) == request.user`. Domain apps subclass this to resolve ownership cleanly.

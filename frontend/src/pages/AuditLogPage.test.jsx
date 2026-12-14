@@ -29,7 +29,7 @@ const SAMPLE_AUDIT_RESPONSE = {
       action: "update",
       model_name: "Employee",
       object_id: "7",
-      object_repr: "EMP-007 — Jane Doe",
+      object_repr: "EMP-007 - Jane Doe",
       changes: {
         salary: { old: "5000.00", new: "5500.00" },
       },
@@ -57,7 +57,7 @@ describe("AuditLogPage", () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByText("EMP-007 — Jane Doe")).toBeInTheDocument();
+      expect(screen.getByText("EMP-007 - Jane Doe")).toBeInTheDocument();
     });
 
     fireEvent.click(screen.getByRole("button", { name: "1 field" }));
@@ -76,7 +76,7 @@ describe("AuditLogPage", () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByText("EMP-007 — Jane Doe")).toBeInTheDocument();
+      expect(screen.getByText("EMP-007 - Jane Doe")).toBeInTheDocument();
     });
 
     fireEvent.click(screen.getByRole("button", { name: "DELETE" }));

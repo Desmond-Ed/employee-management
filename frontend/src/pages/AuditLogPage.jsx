@@ -426,7 +426,7 @@ export default function AuditLogPage() {
                             )}
                           </button>
                         ) : (
-                          <span className="text-xs text-slate-400">—</span>
+                          <span className="text-xs text-slate-400">-</span>
                         )}
                       </td>
                     </tr>

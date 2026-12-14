@@ -265,7 +265,7 @@ export default function NotificationsPage() {
                         {busyId === item.id ? "Marking…" : "Mark read"}
                       </button>
                     ) : (
-                      <span className="text-xs text-zinc-400">—</span>
+                      <span className="text-xs text-zinc-400">-</span>
                     )}
                   </td>
                 </tr>

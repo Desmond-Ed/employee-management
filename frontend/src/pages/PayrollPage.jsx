@@ -46,7 +46,7 @@ function getStepForStatus(status) {
 }
 
 function formatPeriodMonth(year, month) {
-  if (!year || !month) return "—";
+  if (!year || !month) return "-";
   const dt = new Date(year, month - 1, 1);
   if (Number.isNaN(dt.getTime())) return `${year}-${String(month).padStart(2, "0")}`;
   return dt.toLocaleDateString(undefined, { month: "long", year: "numeric" });

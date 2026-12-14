@@ -67,7 +67,7 @@ function classifyLoginError(err) {
     err?.code === "ECONNABORTED" ||
     (Boolean(err?.request) && !err?.response);
   if (isNetworkError) {
-    return "Unable to reach the server — it may still be waking up on free-tier hosting. Please try again in a few seconds.";
+    return "Unable to reach the server; it may still be waking up on free-tier hosting. Please try again in a few seconds.";
   }
   return "Invalid email or password.";
 }
@@ -171,7 +171,7 @@ export default function LoginPage() {
     setSubmitting(true);
     try {
       const me = await login(email, password);
-      // Role decides the destination — the user never picks it.
+      // Role decides the destination; the user never picks it.
       navigate(ROLE_HOME[me.role] ?? "/unauthorized", { replace: true });
     } catch (err) {
       setError(classifyLoginError(err));
@@ -324,7 +324,7 @@ export default function LoginPage() {
                     <p className="text-[11px] leading-relaxed text-indigo-800/90">
                       {elapsedSeconds < 12
                         ? "Free-tier Render instances spin down when idle and usually take 15–30 seconds on the first request."
-                        : "Almost there — establishing the database connection and verifying your session."}
+                        : "Almost there: establishing the database connection and verifying your session."}
                     </p>
                   </div>
                 </div>
@@ -453,7 +453,7 @@ export default function LoginPage() {
 
               {serverStatus === "waking" && (
                 <p className="mt-2.5 text-[11px] text-amber-700">
-                  Demo API is waking up on Render free tier — first sign-in may take ~20–30s.
+                  Demo API is waking up on Render free tier; first sign-in may take ~20–30s.
                 </p>
               )}
             </section>

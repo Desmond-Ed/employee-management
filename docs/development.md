@@ -67,7 +67,7 @@ npm run dev
 
 | Variable | Default | Description |
 |---|---|---|
-| `SECRET_KEY` | `dev-only-insecure-key-change-me-in-prod` | Django secret key (≥32 bytes) — **must** be rotated in production |
+| `SECRET_KEY` | `dev-only-insecure-key-change-me-in-prod` | Django secret key (≥32 bytes); **must** be rotated in production |
 | `DEBUG` | `True` | Set `False` in production to enable HSTS, SSL redirect, and secure cookies |
 | `ALLOWED_HOSTS` | `localhost,127.0.0.1` | Comma-separated hostnames |
 | `DATABASE_URL` | `postgres://ems_user:ems_password@localhost:5432/ems_db` | Parsed via `dj-database-url` |
@@ -116,7 +116,7 @@ npm run build
 ## Conventions & Workflow
 
 - **Branching**: Always work on a `feature/<short-name>` branch; never commit directly to `main` or `develop`.
-- **Migrations**: Never edit existing migration files — always add new migrations.
+- **Migrations**: Never edit existing migration files; always add new migrations.
 - **No secrets in git**: Keep `.env` untracked; update `.env.example` when introducing new variables.
 - **Permission & financial tests first**: Any new endpoint or role boundary must include tests asserting `403`/`404` for unauthorized roles, and financial/leave changes must test arithmetic and lock/state invariants.
 - **Production hardening**: When `DEBUG=False`, `config/settings.py` automatically enables `SECURE_PROXY_SSL_HEADER`, `SECURE_SSL_REDIRECT` (with `/health/` exempt), `SESSION_COOKIE_SECURE`, `CSRF_COOKIE_SECURE`, and `SECURE_HSTS_SECONDS = 31536000` with subdomains and preload. Static files are served via WhiteNoise (`CompressedManifestStaticFilesStorage`).

@@ -82,7 +82,7 @@ class AttendanceModelValidationTests(TestCase):
     def test_duplicate_attendance_row_rejected_by_db_constraint(self):
         Attendance.objects.create(employee=self.employee, date=date(2026, 1, 1), check_in=time(9, 0))
         with self.assertRaises(Exception):
-            # unique_together=('employee','date') — a second row for the
+            # unique_together=('employee','date'): a second row for the
             # same day must fail at the DB level regardless of what the
             # API layer does.
             Attendance.objects.create(
@@ -143,7 +143,7 @@ class AttendanceAPITests(APITestCase):
         self.assertIn("Already checked out", resp.data["detail"])
 
     def test_admin_cannot_check_in(self):
-        # Matrix: check-in/out is "Self" (Employee) only — N/A for
+        # Matrix: check-in/out is "Self" (Employee) only; N/A for
         # Admin/HR.
         self.auth(self.admin)
         resp = self.client.post("/api/v1/attendance/check-in/")

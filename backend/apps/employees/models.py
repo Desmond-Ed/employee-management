@@ -51,4 +51,4 @@ class Employee(models.Model):
         ordering = ["employee_code"]
 
     def __str__(self):
-        return f"{self.employee_code} — {self.name}"
+        return f"{self.employee_code} - {self.name}"

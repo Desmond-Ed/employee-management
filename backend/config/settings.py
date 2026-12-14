@@ -235,7 +235,7 @@ SIMPLE_JWT = {
 }
 
 # ---------------------------------------------------------------------------
-# CORS — locked to the frontend origin(s) via env, not left wide open
+# CORS: locked to the frontend origin(s) via env, not left wide open
 # ---------------------------------------------------------------------------
 CORS_ALLOWED_ORIGINS = [
     origin
@@ -278,7 +278,7 @@ if not DEBUG:
     SECURE_HSTS_PRELOAD = True
 
 # ---------------------------------------------------------------------------
-# Logging — structured JSON in production, readable text in local dev
+# Logging: structured JSON in production, readable text in local dev
 # ---------------------------------------------------------------------------
 LOG_FORMAT = os.environ.get("LOG_FORMAT", "text" if DEBUG else "json").lower()
 _ACTIVE_LOG_FORMATTER = "json" if LOG_FORMAT == "json" else "verbose"

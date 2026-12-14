@@ -11,7 +11,7 @@ User = get_user_model()
 class EmployeeDepartmentRBACTests(APITestCase):
     """
     Every 'No' in the RBAC matrix (design doc, Section 5) gets an
-    assertion here that it actually returns 403 — per the testing
+    assertion here that it actually returns 403; per the testing
     priorities in the process doc, permission boundaries are
     non-negotiable, not just endpoint smoke tests.
     """

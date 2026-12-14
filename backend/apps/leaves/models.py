@@ -18,7 +18,7 @@ class Leave(models.Model):
         REJECTED = "rejected", "Rejected"
         # CANCELLED isn't in the design doc's status enum (it only lists
         # pending/approved/rejected), but a /cancel/ endpoint is explicitly
-        # in the API list on both design docs — cancellation has to land
+        # in the API list on both design docs; cancellation has to land
         # in *some* status, so this is an addition to close that gap
         # rather than silently overloading REJECTED for it.
         CANCELLED = "cancelled", "Cancelled"
@@ -39,7 +39,7 @@ class Leave(models.Model):
         on_delete=models.SET_NULL,
         related_name="leaves_decided",
     )
-    # Not in the original field list either — added so the API can show
+    # Not in the original field list either; added so the API can show
     # "when was this decided" rather than only "when was this applied
     # for". Null until approve/reject actually happens.
     decided_on = models.DateTimeField(null=True, blank=True)
@@ -51,7 +51,7 @@ class Leave(models.Model):
         ]
 
     def __str__(self):
-        return f"{self.employee.employee_code} — {self.leave_type} ({self.start_date} to {self.end_date})"
+        return f"{self.employee.employee_code} - {self.leave_type} ({self.start_date} to {self.end_date})"
 
     @property
     def days_requested(self):
@@ -63,7 +63,7 @@ class Leave(models.Model):
 
         # Overlap check: not called out in the design doc, but leaving it
         # out would let an employee hold two pending/approved leave
-        # requests covering the same days — an obvious real-world bug.
+        # requests covering the same days, an obvious real-world bug.
         # Model-level clean() is the defense-in-depth layer here (same
         # pattern as Attendance.clean()); the view/serializer does the
         # same check up front for a clean 400.
@@ -108,10 +108,10 @@ class LeaveBalance(models.Model):
         ordering = ["-year", "leave_type"]
 
     def __str__(self):
-        return f"{self.employee.employee_code} — {self.leave_type} {self.year}"
+        return f"{self.employee.employee_code} - {self.leave_type} {self.year}"
 
     @property
     def remaining_days(self):
-        # Computed, not stored — exactly per the design doc, same
-        # reasoning as Payroll.net_salary not being a raw input field.
+        # Computed, not stored (exactly per the design doc, same
+        # reasoning as Payroll.net_salary not being a raw input field).
         return self.allocated_days - self.used_days

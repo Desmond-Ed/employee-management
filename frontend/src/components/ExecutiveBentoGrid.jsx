@@ -267,7 +267,7 @@ export default function ExecutiveBentoGrid({
         {whoIsOutToday.length === 0 ? (
           <div className="flex items-center gap-2.5 rounded-lg border border-dashed border-slate-200 bg-slate-50/70 px-4 py-4 text-xs text-slate-500">
             <Palmtree className="h-4 w-4 text-slate-400" aria-hidden="true" />
-            <span>Full team available — no employees have approved leave today.</span>
+            <span>Full team available: no employees have approved leave today.</span>
           </div>
         ) : (
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">

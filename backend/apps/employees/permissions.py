@@ -10,10 +10,10 @@ doc (Section 5, v2) exactly:
 | Delete departments          | Yes   | No        | No       |
 
 Departments have no row for "view" by Employee, and the matrix scopes
-Employee out of create/update entirely — so Employee gets no department
+Employee out of create/update entirely, so Employee gets no department
 access at all here. Employees can view (not edit) their own Employee
 record; queryset scoping to "own record only" happens in the ViewSet,
-not here — this class only decides yes/no per request, not which rows.
+not here; this class only decides yes/no per request, not which rows.
 """
 
 from rest_framework.permissions import SAFE_METHODS, BasePermission

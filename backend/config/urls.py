@@ -53,7 +53,7 @@ urlpatterns = [
     path("api/v1/auth/", include("apps.accounts.urls")),
     # employees.urls registers BOTH /employees/ and /departments/ itself
     # (via a DRF router), so it's mounted at the api/v1/ root rather than
-    # under an /employees/ prefix — see apps/employees/urls.py.
+    # under an /employees/ prefix; see apps/employees/urls.py.
     path("api/v1/", include("apps.employees.urls")),
     path("api/v1/attendance/", include("apps.attendance.urls")),
     path("api/v1/leaves/", include("apps.leaves.urls")),

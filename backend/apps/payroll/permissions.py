@@ -6,7 +6,7 @@ RBAC matrix rows this maps to (design doc, Section 5):
   - "View payroll: Admin All, HR All, Employee Own only"
 
 Generic create/update/delete on an individual Payroll row, outside the
-generate/process/mark-paid workflow, isn't in the matrix at all — same
+generate/process/mark-paid workflow, isn't in the matrix at all; same
 situation as Attendance's manual-correction case and Leave's generic
 edit/delete. Restricted to Admin only, and additionally blocked once the
 owning period is processed/paid (checked in the view, since that's a
@@ -43,7 +43,7 @@ class PayrollPermission(BasePermission):
 
         if action in ADMIN_HR_WRITE_ACTIONS:
             # Manual create/edit of a payroll row (correction path,
-            # outside batch generation) — Admin only, per module docstring.
+            # outside batch generation): Admin only, per module docstring.
             return user.role == User.Role.ADMIN
 
         if request.method not in SAFE_METHODS:
@@ -65,7 +65,7 @@ class PayrollPermission(BasePermission):
 class PayrollPeriodPermission(BasePermission):
     """Period metadata (list/retrieve) and the generate/process/mark-paid
     workflow transitions are all Admin/HR, matching the "generate
-    payroll" matrix row. Deleting a period is Admin-only — same
+    payroll" matrix row. Deleting a period is Admin-only, for the same
     reasoning as HR being unable to delete a Department: destructive,
     structural, and not something the matrix grants HR.
     """

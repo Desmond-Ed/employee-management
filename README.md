@@ -19,7 +19,7 @@ Three roles (**Admin**, **HR**, **Employee**) share one codebase. Role is always
 - **Backend**: Django + Django REST Framework, PostgreSQL 16, SimpleJWT (rotating + blacklisted refresh tokens), drf-spectacular (OpenAPI 3 / Swagger UI), ReportLab (in-memory PDF payslips)
 - **Async Jobs**: Redis 7 + Celery (`CELERY_TASK_ALWAYS_EAGER=True` by default in local dev/test; worker service in Docker Compose)
 - **Frontend**: React (Vite), Axios (JWT attach + refresh-on-401), React Router
-- **CI**: GitHub Actions (`.github/workflows/ci.yml`) — `ruff`, `manage.py check`, `pytest` against Postgres, `oxlint`, and `vite build`
+- **CI**: GitHub Actions (`.github/workflows/ci.yml`): `ruff`, `manage.py check`, `pytest` against Postgres, `oxlint`, and `vite build`
 
 ## Documentation
 
@@ -49,7 +49,7 @@ docker compose up --build
 - **Frontend**: http://localhost:5173
 - **Backend API**: http://localhost:8000/api/v1/ (health check at `/health/`)
 - **Swagger UI**: http://localhost:8000/api/v1/docs/
-- **Postgres**: `localhost:5432` (`ems_user` / `ems_password` / `ems_db` — dev only)
+- **Postgres**: `localhost:5432` (`ems_user` / `ems_password` / `ems_db`, dev only)
 - **Redis**: `localhost:6379`
 
 See [docs/development.md](docs/development.md) for bare-metal setup and environment variables.

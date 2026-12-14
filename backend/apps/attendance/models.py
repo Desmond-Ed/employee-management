@@ -14,7 +14,7 @@ class Attendance(models.Model):
 
     # Standard workday length used to derive `overtime` from `working_hours`
     # on save(). This is a Phase 4 assumption, not something specified in
-    # the design doc — flagging it here since it's an actual business rule
+    # the design doc; flagging it here since it's an actual business rule
     # a real deployment might need to tune (e.g. per-department, or via a
     # settings value instead of a hardcoded constant).
     STANDARD_WORKDAY_HOURS = Decimal("8.00")
@@ -37,7 +37,7 @@ class Attendance(models.Model):
 
     class Meta:
         # unique_together enforces "no duplicate check-in for the same day"
-        # at the DB level — a second Attendance row for the same
+        # at the DB level; a second Attendance row for the same
         # (employee, date) simply can't exist.
         unique_together = ("employee", "date")
         ordering = ["-date"]
@@ -46,10 +46,10 @@ class Attendance(models.Model):
         ]
 
     def __str__(self):
-        return f"{self.employee.employee_code} — {self.date}"
+        return f"{self.employee.employee_code} - {self.date}"
 
     def clean(self):
-        # "no check-out before check-in" — the other half of the
+        # "no check-out before check-in": the other half of the
         # validation pair called out in the design doc. Model-level
         # clean() is defense-in-depth for paths that don't go through the
         # check-out API view (Django admin edits, direct ORM use); the

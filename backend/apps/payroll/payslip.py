@@ -1,7 +1,7 @@
 """PDF payslip generation.
 
 Uses reportlab (already the project's chosen PDF library per the pdf
-skill's quick-reference table — Platypus for structured multi-section
+skill's quick-reference table: Platypus for structured multi-section
 documents like this one, rather than raw canvas drawing). Generated
 in-memory and streamed straight from the view; nothing is written to
 disk, so there's no payslip file storage/cleanup concern to design for.
@@ -43,15 +43,15 @@ def render_payslip_pdf(payroll) -> bytes:
 
     story = [
         Paragraph("Employee Management System", title_style),
-        Paragraph(f"Payslip — {period_label}", styles["Heading2"]),
+        Paragraph(f"Payslip: {period_label}", styles["Heading2"]),
         Spacer(1, 4 * mm),
     ]
 
     employee_info = [
         ["Employee", employee.name],
         ["Employee Code", employee.employee_code],
-        ["Department", employee.department.name if employee.department else "—"],
-        ["Designation", employee.designation or "—"],
+        ["Department", employee.department.name if employee.department else "-"],
+        ["Designation", employee.designation or "-"],
         ["Pay Period", f"{payroll.period.start_date} to {payroll.period.end_date}"],
         ["Status", payroll.period.get_status_display()],
     ]

@@ -1,4 +1,4 @@
-# ADR 0001: Backend framework — Django + DRF over Node/Express
+# ADR 0001: Backend framework (Django + DRF over Node/Express)
 
 ## Status
 Accepted
@@ -13,7 +13,7 @@ considered: Node/Express + Sequelize, and Django + Django REST Framework.
 Use Django + DRF, PostgreSQL, React (Vite) frontend.
 
 Reasons:
-- Django admin gives a working internal back-office UI for free —
+- Django admin gives a working internal back-office UI for free, which is
   useful for Admin/HR data fixes before custom screens exist for
   everything.
 - Django's Groups/permissions system maps directly onto the
@@ -26,7 +26,7 @@ Reasons:
 
 ## Consequences
 - Team/future contributors need Python + Django familiarity, not just
-  JS — acceptable tradeoff for a project also aligned with an
+  JS, which is an acceptable tradeoff for a project also aligned with an
   AI-engineering direction.
 - Frontend and backend are different languages, so there's no code
   sharing between them (already true even in the Node version, since

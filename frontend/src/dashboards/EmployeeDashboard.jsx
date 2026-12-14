@@ -146,7 +146,7 @@ export default function EmployeeDashboard() {
                         {att?.checked_out_today
                           ? "Checked in and checked out for today."
                           : att?.checked_in_today
-                            ? "Checked in — remember to check out at the end of your shift."
+                            ? "Checked in. Remember to check out at the end of your shift."
                             : "You have not checked in yet today."}
                       </p>
                     </div>

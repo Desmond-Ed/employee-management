@@ -4,7 +4,7 @@
 
 The **Employee Management System (EMS)** is a single-tenant, role-based HR and workforce operations platform built with **Django + Django REST Framework** (backend), **PostgreSQL** (primary datastore), **Redis + Celery** (background task queue), and **React (Vite)** (frontend).
 
-Three roles — **Admin**, **HR**, and **Employee** — share one backend API and one frontend application. Role identity is always derived from `request.user.role` (and embedded in JWT claims at login); clients can never select or spoof a role.
+Three roles (**Admin**, **HR**, and **Employee**) share one backend API and one frontend application. Role identity is always derived from `request.user.role` (and embedded in JWT claims at login); clients can never select or spoof a role.
 
 > **Single-tenant by design.** There are no organization/tenant foreign keys, tenant managers, billing, or plan models in this codebase.
 
@@ -28,7 +28,7 @@ flowchart LR
 | `db` | `postgres:16-alpine` | `5432` | Primary relational database (`ems_db`) |
 | `redis` | `redis:7-alpine` | `6379` | Celery message broker & result backend |
 | `backend` | `./backend` | `8000` | Django + DRF API, Swagger UI, `/health/` |
-| `celery` | `./backend` | — | Async task worker (`celery -A config worker -l info`) |
+| `celery` | `./backend` | - | Async task worker (`celery -A config worker -l info`) |
 | `frontend` | `./frontend` | `5173` | React (Vite) single-page application |
 
 ---
@@ -75,7 +75,7 @@ Business logic lives on models and `services.py` modules; views stay thin (`View
 - DRF throttling is enabled globally (`anon: 20/min`, `user: 1000/day`) and pagination defaults to `PageNumberPagination` (`PAGE_SIZE = 20`).
 
 ### 2. Computed Financial & Balance Values
-- **`Payroll.gross_salary`**, **`Payroll.total_deductions`**, and **`Payroll.net_salary`** are Python `@property` calculations — never stored columns and never accepted as client input (see [ADR 0002](adr/0002-payroll-net-salary-and-batch-workflow.md)).
+- **`Payroll.gross_salary`**, **`Payroll.total_deductions`**, and **`Payroll.net_salary`** are Python `@property` calculations, never stored columns and never accepted as client input (see [ADR 0002](adr/0002-payroll-net-salary-and-batch-workflow.md)).
 - **`LeaveBalance.remaining_days`** (`allocated_days - used_days`) is likewise a `@property`, never stored.
 
 ### 3. Concurrency & Transactional Integrity

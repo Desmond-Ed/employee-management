@@ -41,7 +41,7 @@ def _make_hr(email="hr@test.com"):
 
 
 class PayrollModelTests(APITestCase):
-    """Money-calculation correctness — the single most embarrassing place
+    """Money-calculation correctness: the single most embarrassing place
     for a bug per the project's own testing priorities."""
 
     def setUp(self):
@@ -372,7 +372,7 @@ class PayrollRowAccessAPITests(APITestCase):
 
     def test_hr_cannot_manually_edit_a_row(self):
         """HR gets 'generate payroll' (batch) per the matrix, not
-        'manually edit any employee's payroll figure' — that's narrower,
+        'manually edit any employee's payroll figure'; that's narrower,
         Admin-only, same reasoning as the module docstring."""
         self.client.force_authenticate(self.hr)
         resp = self.client.patch(f"/api/v1/payroll/{self.row1.id}/", {"bonus": "500"}, format="json")
@@ -483,7 +483,7 @@ class PayrollRowAccessAPITests(APITestCase):
 
 class PayrollFilterAPITests(APITestCase):
     """Query-param filtering, including the non-numeric-param 500 bug
-    caught during the Phase 5 QA pass on leaves/attendance — regression-
+    caught during the Phase 5 QA pass on leaves/attendance; regression-
     tested here up front since payroll's filters take the same shape."""
 
     def setUp(self):

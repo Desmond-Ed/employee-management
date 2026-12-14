@@ -24,7 +24,7 @@ User = get_user_model()
 
 
 class RegisterView(generics.CreateAPIView):
-    """Public self-registration. Always creates an Employee-role account —
+    """Public self-registration. Always creates an Employee-role account;
     Admin/HR roles are assigned separately by an existing Admin, never
     chosen at signup."""
 
@@ -35,7 +35,7 @@ class RegisterView(generics.CreateAPIView):
 
 class LoginView(TokenObtainPairView):
     """POST {email, password} -> {access, refresh}. Role is embedded in the
-    access token claims (see RoleAwareTokenObtainPairSerializer) — the
+    access token claims (see RoleAwareTokenObtainPairSerializer); the
     frontend reads it from there rather than asking the user to pick one."""
 
     serializer_class = RoleAwareTokenObtainPairSerializer

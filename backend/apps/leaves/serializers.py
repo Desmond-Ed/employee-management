@@ -10,7 +10,7 @@ from .models import Leave, LeaveBalance
 
 class LeaveApplySerializer(serializers.ModelSerializer):
     """Used only for create. Deliberately excludes `employee`, `status`,
-    `approved_by` — the applying employee is derived from
+    `approved_by`; the applying employee is derived from
     request.user.employee in the view, never taken from the payload, so
     there's no way to apply for leave on someone else's behalf."""
 
@@ -25,8 +25,8 @@ class LeaveApplySerializer(serializers.ModelSerializer):
         # Overlap check duplicated here (API layer) so a normal apply
         # request gets a clean 400 with a field-free top-level message.
         # Leave.clean() (model layer) re-checks the same rule as a
-        # defense-in-depth backstop — e.g. against a race between two
-        # concurrent applies — and create() below translates that into a
+        # defense-in-depth backstop (e.g. against a race between two
+        # concurrent applies), and create() below translates that into a
         # DRF-shaped error instead of letting it surface as a 500.
         employee = self.context["request"].user.employee
         overlapping = Leave.objects.filter(

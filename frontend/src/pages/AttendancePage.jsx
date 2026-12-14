@@ -48,12 +48,12 @@ const MONTH_OPTIONS = [
 ];
 
 function formatTime(timeStr) {
-  if (!timeStr) return "—";
+  if (!timeStr) return "-";
   return String(timeStr).slice(0, 8);
 }
 
 function formatStatusLabel(status) {
-  if (!status) return "—";
+  if (!status) return "-";
   return String(status).replace("_", " ");
 }
 
@@ -290,7 +290,7 @@ export default function AttendancePage() {
                     {checkedOutToday
                       ? `Checked in at ${formatTime(todayRecord.check_in)} · Checked out at ${formatTime(todayRecord.check_out)}`
                       : checkedInToday
-                        ? `Checked in at ${formatTime(todayRecord.check_in)} — remember to check out when your shift ends.`
+                        ? `Checked in at ${formatTime(todayRecord.check_in)}. Remember to check out when your shift ends.`
                         : "You have not checked in yet today."}
                   </p>
                 </div>
@@ -675,7 +675,7 @@ export default function AttendancePage() {
                           <span className="text-[11px] font-medium uppercase tracking-wider text-zinc-400 md:hidden">
                             Department
                           </span>
-                          <span>{row.department_name || "—"}</span>
+                          <span>{row.department_name || "-"}</span>
                         </td>
                       )}
                       <td className="flex items-center justify-between gap-3 py-0.5 font-mono text-xs text-zinc-700 md:table-cell md:px-5 md:py-3">
@@ -720,7 +720,7 @@ export default function AttendancePage() {
                           <span className="text-[11px] font-medium uppercase tracking-wider text-zinc-400 md:hidden">
                             Location
                           </span>
-                          <span>{row.location || "—"}</span>
+                          <span>{row.location || "-"}</span>
                         </td>
                       )}
                     </tr>

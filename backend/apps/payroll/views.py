@@ -36,7 +36,7 @@ class PayrollPeriodViewSet(viewsets.ModelViewSet):
         return response
 
     def update(self, request, *args, **kwargs):
-        # Period metadata (dates) is only editable while still a draft —
+        # Period metadata (dates) is only editable while still a draft,
         # locked with select_for_update() so it can't race with generate().
         period_pk = self.get_object().pk
         with transaction.atomic():
@@ -72,11 +72,11 @@ class PayrollPeriodViewSet(viewsets.ModelViewSet):
         """Batch-create Payroll rows for every active employee that
         doesn't already have one for this period. Idempotent and safe to
         re-run while still draft/processing (e.g. a new employee joined
-        mid-cycle) — existing rows are never touched or duplicated.
+        mid-cycle); existing rows are never touched or duplicated.
 
         Locked with select_for_update() on the period row so two
         concurrent generate calls can't both observe "no rows yet" and
-        race to create duplicates — get_or_create's own unique_together
+        race to create duplicates; get_or_create's own unique_together
         constraint is a backstop, but the lock avoids relying on that
         alone (same defense-in-depth pattern as the Leave approval race
         fix).
@@ -125,7 +125,7 @@ class PayrollPeriodViewSet(viewsets.ModelViewSet):
         """processing -> processed. Locks the period's Payroll rows
         against further amount edits (enforced in PayrollSerializer.
         validate()) and records who/when. Requires generate() to have
-        run first — a period with zero rows can't be meaningfully
+        run first, since a period with zero rows can't be meaningfully
         "processed"."""
         period_pk = self.get_object().pk
 

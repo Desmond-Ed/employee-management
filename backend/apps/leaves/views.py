@@ -53,7 +53,7 @@ class LeaveViewSet(viewsets.ModelViewSet):
         return qs
 
     def perform_create(self, serializer):
-        # Employee is derived server-side, never from the request body —
+        # Employee is derived server-side, never from the request body;
         # see LeaveApplySerializer's docstring.
         serializer.save(employee=self.request.user.employee)
 
@@ -61,7 +61,7 @@ class LeaveViewSet(viewsets.ModelViewSet):
         response = super().create(request, *args, **kwargs)
         # Re-serialize the created row through the full LeaveSerializer so
         # the response includes employee_code/name etc., matching every
-        # other read path — LeaveApplySerializer is write-only-shaped.
+        # other read path; LeaveApplySerializer is write-only-shaped.
         leave = Leave.objects.select_related("employee", "employee__department").get(
             pk=response.data["id"]
         )
@@ -130,7 +130,7 @@ class LeaveViewSet(viewsets.ModelViewSet):
         # get_object() runs permission checks (ownership/role) against a
         # plain, unlocked read. The actual status-check-then-decrement
         # below is the money-shaped part of this endpoint, so it's
-        # re-done inside an atomic block against a row-locked read —
+        # re-done inside an atomic block against a row-locked read;
         # without this, two concurrent approvals (either of the same
         # request, or two different pending requests for the same
         # employee/leave_type/year) can both pass the balance check
@@ -146,8 +146,8 @@ class LeaveViewSet(viewsets.ModelViewSet):
                     {"detail": "Only pending leave requests can be approved."}, status=400
                 )
 
-            # Unpaid leave doesn't draw down a balance — a real-world payroll
-            # convention, not something the design doc spells out explicitly.
+            # Unpaid leave doesn't draw down a balance (a real-world payroll
+            # convention, not something the design doc spells out explicitly).
             # Flagging it here since it changes what "approve" does for one
             # of the four leave types.
             if leave.leave_type != Leave.LeaveType.UNPAID:
@@ -172,7 +172,7 @@ class LeaveViewSet(viewsets.ModelViewSet):
                         },
                         status=400,
                     )
-                # Balance decrements on approval, never on application —
+                # Balance decrements on approval, never on application,
                 # per the design doc and the ADR/memory this project is
                 # built against.
                 balance.used_days += leave.days_requested
@@ -218,7 +218,7 @@ class LeaveViewSet(viewsets.ModelViewSet):
                 return Response(
                     {"detail": "employee query parameter is required for Admin/HR."}, status=400
                 )
-            # Query param arrives as a string straight from the URL —
+            # Query param arrives as a string straight from the URL;
             # unvalidated, it hits the ORM's FK lookup and raises a raw
             # ValueError (500) for anything non-numeric, e.g. ?employee=abc.
             # Caught live during the Phase 5 QA pass.
@@ -279,7 +279,7 @@ class LeaveViewSet(viewsets.ModelViewSet):
 def _notify_employee_of_decision(leave, approved):
     recipient = getattr(leave.employee, "user_account", None)
     if recipient is None:
-        # Employee row exists but has no linked User account — nothing to
+        # Employee row exists but has no linked User account, so nothing to
         # notify. Not an error case; e.g. data imported before onboarding.
         return
     verb = "approved" if approved else "rejected"

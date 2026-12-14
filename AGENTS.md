@@ -1,4 +1,4 @@
-# AGENTS.md — Employee Management System
+# AGENTS.md: Employee Management System
 
 Single-tenant EMS. Backend: Django + DRF + PostgreSQL (+ Redis/Celery). Frontend: React (Vite).
 Design docs live in `docs/`; decisions in `docs/adr/`. Read the relevant doc/ADR before changing a module.
@@ -11,9 +11,9 @@ Design docs live in `docs/`; decisions in `docs/adr/`. Read the relevant doc/ADR
 2. **Leave balances live in `LeaveBalance`**, decremented on *approval* (not on application), inside `transaction.atomic()` with `select_for_update()`. Never recompute from leave history.
 3. **Payroll runs are batched through `PayrollPeriod`** (draft → processing → processed → paid). No per-employee ad-hoc generation.
 4. **Object-level permissions on every "own record only" endpoint.** Employees must never see another employee's attendance, leave, payroll, or reviews. If a new endpoint could leak cross-employee data, stop and flag it.
-5. **Role comes from `request.user.role`** via `accounts/permissions.py`. Never accept a role from client input. There is no Django Groups/signal mirroring — don't add one.
+5. **Role comes from `request.user.role`** via `accounts/permissions.py`. Never accept a role from client input. There is no Django Groups/signal mirroring; don't add one.
 6. **Single-tenant only.** Do not add organization/tenant fields, tenant managers, billing, or plan logic.
-7. No secrets in commits. No edits to existing migrations — add new ones.
+7. No secrets in commits. No edits to existing migrations; add new ones.
 
 ## RBAC matrix (every "No" needs a test asserting 403)
 
@@ -35,7 +35,7 @@ Design docs live in `docs/`; decisions in `docs/adr/`. Read the relevant doc/ADR
 - App layout: `accounts, employees, attendance, leaves, payroll, performance, notifications, reports, audit`. Don't create new apps without asking.
 - Business logic lives on models/services, not views. Views stay thin (ViewSets + serializers).
 - API prefix `/api/v1/`. Document with drf-spectacular decorators.
-- CSV export uses `?export=csv` (NOT `?format=csv` — collides with DRF `URL_FORMAT_OVERRIDE`).
+- CSV export uses `?export=csv` (NOT `?format=csv`, which collides with DRF `URL_FORMAT_OVERRIDE`).
 - Audit scope: Employee, Department, Leave, Payroll only.
 - Celery runs with `CELERY_TASK_ALWAYS_EAGER=True` by default in dev/test.
 - Tests: pytest-django + `APITestCase`. Prioritize permission boundaries and money/leave arithmetic. Run `pytest` and `ruff check .` before declaring done.

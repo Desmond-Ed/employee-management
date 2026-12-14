@@ -62,4 +62,4 @@ class PerformanceReview(models.Model):
         ]
 
     def __str__(self):
-        return f"{self.employee.employee_code} — {self.review_period} ({self.rating}/5)"
+        return f"{self.employee.employee_code} - {self.review_period} ({self.rating}/5)"

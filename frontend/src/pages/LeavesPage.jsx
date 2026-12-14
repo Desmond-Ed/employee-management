@@ -416,7 +416,7 @@ export default function LeavesPage() {
                 ) : (
                   pendingLeaves.slice(0, 5).map((lv) => {
                     const busy = actionId === lv.id;
-                    const daysCount = lv.days_requested ?? lv.days ?? "—";
+                    const daysCount = lv.days_requested ?? lv.days ?? "-";
                     return (
                       <div key={lv.id} className="space-y-2.5 p-4">
                         <div className="flex items-start justify-between gap-2">
@@ -587,7 +587,7 @@ export default function LeavesPage() {
               <tbody className="block divide-y divide-slate-200 md:table-row-group md:divide-slate-100">
                 {leaves.map((lv) => {
                   const busy = actionId === lv.id;
-                  const daysCount = lv.days_requested ?? lv.days ?? "—";
+                  const daysCount = lv.days_requested ?? lv.days ?? "-";
                   return (
                     <tr
                       key={lv.id}
@@ -630,7 +630,7 @@ export default function LeavesPage() {
                         <span className="text-[11px] font-medium uppercase tracking-wider text-slate-400 md:hidden">
                           Reason
                         </span>
-                        <span className="truncate">{lv.reason || "—"}</span>
+                        <span className="truncate">{lv.reason || "-"}</span>
                       </td>
                       <td className="flex items-center justify-between gap-3 py-0.5 md:table-cell md:px-5 md:py-3.5">
                         <span className="text-[11px] font-medium uppercase tracking-wider text-slate-400 md:hidden">
@@ -683,7 +683,7 @@ export default function LeavesPage() {
                             </button>
                           )
                         ) : (
-                          <span className="text-xs text-slate-400">—</span>
+                          <span className="text-xs text-slate-400">-</span>
                         )}
                       </td>
                     </tr>
@@ -853,7 +853,7 @@ export default function LeavesPage() {
                 >
                   {employees.map((emp) => (
                     <option key={emp.id} value={String(emp.id)}>
-                      {emp.employee_code} — {emp.name}
+                      {emp.employee_code} - {emp.name}
                     </option>
                   ))}
                 </select>

@@ -6,10 +6,10 @@ All application endpoints are versioned under `/api/v1/`.
 - **Pagination**: Page-number pagination (`?page=1`, `PAGE_SIZE = 20`) on list endpoints.
 - **Rate Limits**: `20/min` anonymous, `1000/day` authenticated.
 - **OpenAPI / Swagger**:
-  - `GET /api/v1/schema/` — OpenAPI 3 schema (drf-spectacular)
-  - `GET /api/v1/docs/` — Interactive Swagger UI
+  - `GET /api/v1/schema/`: OpenAPI 3 schema (drf-spectacular)
+  - `GET /api/v1/docs/`: Interactive Swagger UI
 - **Health Check**:
-  - `GET /health/` — Returns `{"status": "ok", "database": "ok"}` (`503` if PostgreSQL is unreachable).
+  - `GET /health/`: Returns `{"status": "ok", "database": "ok"}` (`503` if PostgreSQL is unreachable).
 
 ---
 

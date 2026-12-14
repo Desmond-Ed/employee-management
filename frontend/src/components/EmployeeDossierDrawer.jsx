@@ -270,7 +270,7 @@ export default function EmployeeDossierDrawer({
                       <div className="rounded-lg bg-slate-50 p-2.5">
                         <dt className="text-[11px] text-slate-500">Date Joined</dt>
                         <dd className="mt-0.5 font-mono font-semibold tabular-nums text-slate-900">
-                          {employee.date_of_joining || "—"}
+                          {employee.date_of_joining || "-"}
                         </dd>
                       </div>
                       <div className="col-span-2 rounded-lg bg-slate-50 p-2.5">

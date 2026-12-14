@@ -111,7 +111,7 @@ When `DEBUG=False`, `backend/config/settings.py` automatically enables:
    - Run `python manage.py migrate --noinput` before switching traffic.
    - Run `python manage.py collectstatic --noinput`.
 3. **Bootstrap Initial Admin (First Deploy Only)**
-   - Run `python manage.py createsuperuser` — `UserManager.create_superuser()` automatically sets `role = "admin"`.
+   - Run `python manage.py createsuperuser`; `UserManager.create_superuser()` automatically sets `role = "admin"`.
 4. **Post-deploy Smoke Checks**
    - `GET https://<api-host>/health/` → `200 OK` with `{"status": "ok", "database": "ok", "redis": "ok"}` (or `"redis": "skipped"` when `CELERY_TASK_ALWAYS_EAGER=True`), plus an `X-Request-ID` response header.
    - `GET https://<api-host>/api/v1/docs/` → OpenAPI Swagger UI loads.

@@ -4,7 +4,7 @@ design doc (Section 5, v2). Domain apps (employees, attendance, leaves,
 payroll, ...) compose these rather than redefining role checks locally, so
 the access matrix stays enforced in one place.
 
-Role is always read from request.user.role — never from request data.
+Role is always read from request.user.role, never from request data.
 """
 
 from rest_framework.permissions import SAFE_METHODS, BasePermission
@@ -28,7 +28,7 @@ class IsAdminOrHR(BasePermission):
 
 class IsAdminOrHRReadOnlyElse(BasePermission):
     """Admin/HR full access; anyone else (still authenticated) read-only.
-    Matches e.g. Department: Admin full, HR view-only per the matrix —
+    Matches e.g. Department: Admin full, HR view-only per the matrix;
     combine with a stricter object check if HR write access differs from
     'read only'."""
 
@@ -43,7 +43,7 @@ class IsAdminOrHRReadOnlyElse(BasePermission):
 class IsOwnerOrAdminHR(BasePermission):
     """Object-level check for 'employee can only see their own record'
     endpoints (payroll, leave, attendance, performance). Assumes the
-    object exposes `.employee.user_account` or an equivalent owner link —
+    object exposes `.employee.user_account` or an equivalent owner link;
     domain apps should subclass and override `get_owner_user(obj)` once
     Employee exists (Phase 3) rather than duplicating this logic."""
 

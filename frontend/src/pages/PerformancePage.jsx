@@ -321,7 +321,7 @@ export default function PerformancePage() {
                       </h2>
                       <p className="mt-0.5 text-xs text-zinc-500">
                         Review Date: <span className="font-mono">{review.review_date}</span> ·
-                        Reviewer: {review.reviewer_email || "—"}
+                        Reviewer: {review.reviewer_email || "-"}
                       </p>
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
@@ -356,7 +356,7 @@ export default function PerformancePage() {
                         Goals
                       </span>
                       <p className="mt-1.5 text-xs leading-relaxed text-zinc-800">
-                        {review.goals || "—"}
+                        {review.goals || "-"}
                       </p>
                     </div>
                     <div className="rounded-lg border border-zinc-200/70 bg-zinc-50/60 p-3.5">
@@ -364,7 +364,7 @@ export default function PerformancePage() {
                         Strengths
                       </span>
                       <p className="mt-1.5 text-xs leading-relaxed text-zinc-800">
-                        {review.strengths || "—"}
+                        {review.strengths || "-"}
                       </p>
                     </div>
                     <div className="rounded-lg border border-zinc-200/70 bg-zinc-50/60 p-3.5">
@@ -372,7 +372,7 @@ export default function PerformancePage() {
                         Areas for Improvement
                       </span>
                       <p className="mt-1.5 text-xs leading-relaxed text-zinc-800">
-                        {review.areas_for_improvement || "—"}
+                        {review.areas_for_improvement || "-"}
                       </p>
                     </div>
                     <div className="rounded-lg border border-zinc-200/70 bg-zinc-50/60 p-3.5">
@@ -380,7 +380,7 @@ export default function PerformancePage() {
                         Comments
                       </span>
                       <p className="mt-1.5 text-xs leading-relaxed text-zinc-800">
-                        {review.comments || "—"}
+                        {review.comments || "-"}
                       </p>
                     </div>
                   </div>
@@ -416,7 +416,7 @@ export default function PerformancePage() {
                 </span>
               </div>
               <span className="font-mono text-2xl font-semibold tracking-tight text-slate-900">
-                {summary?.average_rating != null ? `${summary.average_rating} / 5` : "—"}
+                {summary?.average_rating != null ? `${summary.average_rating} / 5` : "-"}
               </span>
               <span className="text-xs text-slate-500">Mean evaluation score</span>
             </article>
@@ -619,7 +619,7 @@ export default function PerformancePage() {
                           <span className="text-[11px] font-medium uppercase tracking-wider text-zinc-400 md:hidden">
                             Reviewer
                           </span>
-                          <span>{review.reviewer_email || "—"}</span>
+                          <span>{review.reviewer_email || "-"}</span>
                         </td>
                         <td className="flex items-center justify-end gap-2 border-t border-zinc-100 pt-2.5 md:table-cell md:border-t-0 md:px-5 md:py-3 md:text-right">
                           <div className="inline-flex items-center gap-1.5">
@@ -687,7 +687,7 @@ export default function PerformancePage() {
                   <option value="">Select an employee…</option>
                   {employees.map((emp) => (
                     <option key={emp.id} value={emp.id}>
-                      {emp.employee_code} — {emp.name}
+                      {emp.employee_code} - {emp.name}
                     </option>
                   ))}
                 </select>

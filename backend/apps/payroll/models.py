@@ -9,19 +9,19 @@ class PayrollPeriod(models.Model):
     """A batch payroll run for one calendar month.
 
     Per the v2 design doc, payroll generation is a batch operation against
-    a period rather than a per-employee action — this model is what makes
+    a period rather than a per-employee action; this model is what makes
     that possible. `Payroll` rows FK into a period instead of carrying raw
     month/year fields (the v1 shape), which is what actually enables the
     draft -> processing -> processed -> paid workflow below.
 
-    Status meaning (an explicit interpretation — the design doc names the
+    Status meaning (an explicit interpretation, since the design doc names the
     four states but doesn't spell out exactly what each transition does,
     so this is documented here rather than left implicit):
       - draft:      period exists, no Payroll rows generated yet.
       - processing: Payroll rows have been generated for every active
                     employee; HR can still review/adjust individual rows
                     (bonus, deductions, etc.) before locking them in.
-      - processed:  rows are locked (no further edits to amounts) — this
+      - processed:  rows are locked (no further edits to amounts); this
                     is the "payroll run is final" state. processed_by/
                     processed_at are set on this transition, not on
                     generate(), since generation can happen more than
@@ -64,7 +64,7 @@ class Payroll(models.Model):
     """One employee's payroll line for one period.
 
     Field list matches the v2 design doc's expanded payroll breakdown.
-    `net_salary` is deliberately NOT a stored field — same reasoning as
+    `net_salary` is deliberately NOT a stored field, for the same reasoning as
     `LeaveBalance.remaining_days`: a computed money value that's derived
     from other stored fields is a property, not a raw input, so there's
     no way for it to drift out of sync with its inputs. See the
@@ -117,7 +117,7 @@ class Payroll(models.Model):
         ordering = ["-period__year", "-period__month", "employee__employee_code"]
 
     def __str__(self):
-        return f"{self.employee.employee_code} — {self.period}"
+        return f"{self.employee.employee_code} - {self.period}"
 
     @property
     def gross_salary(self):

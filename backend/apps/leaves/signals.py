@@ -1,12 +1,12 @@
 """
 Event-driven notification for leave application, per design doc Section 8
 ("Leave applied -> notify HR/Admin"), fired via a signal rather than
-called manually inside the view — keeps notification logic out of the
+called manually inside the view, which keeps notification logic out of the
 core apply/approve/reject business logic.
 
 Approve/reject notifications are deliberately NOT handled here. A
 post_save signal only sees "a Leave was saved", not "status transitioned
-from pending to approved" — Django doesn't track the pre-save field
+from pending to approved"; Django doesn't track the pre-save field
 values without extra bookkeeping (e.g. a pre_save handler stashing the
 old value). Rather than add that machinery for two call sites, the
 approve/reject views create their Notification directly at the exact

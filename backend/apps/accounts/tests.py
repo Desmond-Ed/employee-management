@@ -84,7 +84,7 @@ class LoginAndMeTests(APITestCase):
             "/api/v1/auth/login/", {"email": "jane@test.com", "password": "Xk9#mQp2vR7z"}
         )
         self.assertEqual(resp.status_code, 200)
-        # Decode without verifying signature/expiry — just confirm the
+        # Decode without verifying signature/expiry; just confirm the
         # claims landed where the frontend expects them.
         import jwt as pyjwt
 

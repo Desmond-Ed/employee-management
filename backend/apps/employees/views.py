@@ -13,7 +13,7 @@ from .serializers import DepartmentSerializer, EmployeeSerializer
 
 class DepartmentViewSet(viewsets.ModelViewSet):
     """Admin: full CRUD. HR: read only. Employee: no access (per RBAC
-    matrix — departments aren't in Employee's row at all)."""
+    matrix; departments aren't in Employee's row at all)."""
 
     # select_related("manager") + annotate(employee_count=...) avoid an
     # N+1: without these, DepartmentSerializer.manager_name and
@@ -22,7 +22,7 @@ class DepartmentViewSet(viewsets.ModelViewSet):
     # `department.employees.count()` call per department).
     #
     # .annotate() with an aggregate forces a GROUP BY, which silently
-    # clears Department's default `Meta.ordering = ["name"]` — re-asserting
+    # clears Department's default `Meta.ordering = ["name"]`; re-asserting
     # .order_by("name") here avoids DRF's pagination becoming
     # non-deterministic across pages (UnorderedObjectListWarning).
     queryset = (
@@ -40,7 +40,7 @@ class DepartmentViewSet(viewsets.ModelViewSet):
 class EmployeeViewSet(viewsets.ModelViewSet):
     """
     Admin: full CRUD. HR: create/update, no delete. Employee: read-only,
-    and only their own record — enforced twice, deliberately:
+    and only their own record, enforced twice, deliberately:
 
     - get_queryset() scopes what an Employee's LIST can ever return, so
       pagination/search/filtering can't be used to enumerate other
@@ -68,7 +68,7 @@ class EmployeeViewSet(viewsets.ModelViewSet):
 
     @action(detail=False, methods=["get"])
     def me(self, request):
-        """GET /api/v1/employees/me/ — convenience lookup for the
+        """GET /api/v1/employees/me/: convenience lookup for the
         Employee dashboard, equivalent to filtering the list to self but
         without needing to know your own Employee id up front."""
         employee = Employee.objects.filter(user_account=request.user).first()

@@ -8,12 +8,12 @@ from .serializers import NotificationSerializer
 
 
 class NotificationViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.GenericViewSet):
-    """Read-only by design — notifications are system-generated (see
+    """Read-only by design: notifications are system-generated (see
     apps/leaves/signals.py and the inline creates in leaves/views.py), so
     there's no create/update/delete surface here, only list/retrieve plus
     the mark-read actions below.
 
-    Always scoped to the requesting user — nobody, including Admin, sees
+    Always scoped to the requesting user; nobody, including Admin, sees
     another user's notifications through this endpoint. That's not in the
     RBAC matrix because notifications aren't a matrix concept; it's just
     the only sane default for a personal inbox.

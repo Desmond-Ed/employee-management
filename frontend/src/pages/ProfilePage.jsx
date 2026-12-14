@@ -119,7 +119,7 @@ export default function ProfilePage() {
                 className="mt-1 truncate font-mono text-xs font-medium text-zinc-900"
                 data-testid="profile-email"
               >
-                {user?.email || "—"}
+                {user?.email || "-"}
               </div>
             </div>
             <div className="rounded-lg border border-zinc-200/70 bg-zinc-50/60 p-3">
@@ -130,7 +130,7 @@ export default function ProfilePage() {
                 className="mt-1 truncate font-mono text-xs font-medium text-zinc-900"
                 data-testid="profile-username"
               >
-                {user?.username || "—"}
+                {user?.username || "-"}
               </div>
             </div>
             <div className="rounded-lg border border-zinc-200/70 bg-zinc-50/60 p-3">

@@ -155,7 +155,7 @@ class RegisterSerializer(serializers.ModelSerializer):
     # below, which runs Django's configured AUTH_PASSWORD_VALIDATORS
     # (common-password, all-numeric, similarity-to-user-attributes,
     # minimum length). Without calling that explicitly, DRF has no idea
-    # those validators exist — they were configured in settings.py but
+    # those validators exist; they were configured in settings.py but
     # silently never invoked; a password like "password" or "12345678"
     # was passing right through.
     password = serializers.CharField(write_only=True, min_length=8)

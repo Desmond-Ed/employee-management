@@ -8,7 +8,7 @@ list in Section 6):
     GET .../me/ Employee, GET /api/v1/leaves/ Admin/HR only.
 
 Generic update/partial_update/destroy on a Leave row isn't in either doc
-at all — restricted to Admin only, same reasoning as the attendance app's
+at all; it is restricted to Admin only, same reasoning as the attendance app's
 manual-correction case: a real system needs *some* correction path, and
 leaving it undocumented would be worse than flagging an explicit,
 narrow addition.

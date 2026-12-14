@@ -29,8 +29,8 @@ def _make_employee_with_user(code, email, department=None):
 
 
 class LeaveModelValidationTests(APITestCase):
-    """Model-layer defense-in-depth, independent of the API view — same
-    pattern as apps/attendance/tests.py's *ModelValidationTests."""
+    """Model-layer defense-in-depth, independent of the API view (same
+    pattern as apps/attendance/tests.py's *ModelValidationTests)."""
 
     def setUp(self):
         self.dept = Department.objects.create(name="Engineering", budget=100000)
@@ -63,7 +63,7 @@ class LeaveModelValidationTests(APITestCase):
             overlapping.save()
 
     def test_non_overlapping_leave_after_rejection_is_allowed(self):
-        """Overlap check only blocks against pending/approved rows —
+        """Overlap check only blocks against pending/approved rows;
         a REJECTED leave shouldn't permanently occupy those dates."""
         first = Leave.objects.create(
             employee=self.employee,
@@ -291,7 +291,7 @@ class LeaveApprovalWorkflowAPITests(APITestCase):
             allocated_days=Decimal("5.0"), used_days=Decimal("0.0"),
         )
         # self.leave was created directly (not via the apply API), but
-        # applying via the API doesn't touch LeaveBalance either way —
+        # applying via the API doesn't touch LeaveBalance either way;
         # confirm the balance is still untouched purely from creation.
         balance = LeaveBalance.objects.get(employee=self.employee, leave_type="casual", year=2026)
         self.assertEqual(balance.used_days, Decimal("0.0"))
@@ -348,13 +348,13 @@ class LeaveApprovalWorkflowAPITests(APITestCase):
 
     def test_two_separate_leave_requests_cannot_jointly_exceed_balance(self):
         """Each approve() re-fetches the balance fresh rather than trusting
-        a value read earlier in the request — so two different pending
+        a value read earlier in the request, so two different pending
         leave requests against the same employee/leave_type/year can't
         jointly overdraw the balance, even though each one individually
         looks affordable in isolation.
 
         This doesn't exercise the actual concurrency race (two requests
-        arriving at the same instant) — sqlite can't meaningfully prove
+        arriving at the same instant); sqlite can't meaningfully prove
         that, since it doesn't have real row-level locking the way
         Postgres does. The `select_for_update()` fix in views.py is
         correctness-critical on Postgres in production; a true race
@@ -408,7 +408,7 @@ class LeaveBalanceEndpointTests(APITestCase):
         self.assertEqual(resp.data[0]["employee"], self.employee.id)
 
     def test_employee_cannot_view_others_balance_via_query_param(self):
-        """The `employee` query param is only honored for Admin/HR — an
+        """The `employee` query param is only honored for Admin/HR; an
         Employee's own employee_id is used unconditionally, so trying to
         pass a different employee id must not leak someone else's
         balance."""

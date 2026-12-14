@@ -1,7 +1,7 @@
 import api from "./api";
 
 function decodeJwtPayload(token) {
-  // Minimal, dependency-free JWT payload decode — we only ever read
+  // Minimal, dependency-free JWT payload decode; we only ever read
   // claims the backend put there (role, email); verification happens
   // server-side on every request, this is purely for UI routing.
   const payload = token.split(".")[1];

@@ -61,7 +61,7 @@ class AttendanceViewSet(viewsets.ModelViewSet):
         if user.role in (User.Role.ADMIN, User.Role.HR):
             return qs
         # Employee: only ever their own rows, whether reached via
-        # retrieve/{id}/ or (if ever exposed) list — defense in depth to
+        # retrieve/{id}/ or (if ever exposed) list, as defense in depth to
         # match the pattern used in the employees app, even though `list`
         # is already blocked outright for Employee at the permission layer.
         return qs.filter(employee__user_account=user)
@@ -72,7 +72,7 @@ class AttendanceViewSet(viewsets.ModelViewSet):
 
     @action(detail=False, methods=["get"])
     def me(self, request):
-        """GET /api/v1/attendance/me/ — the Employee's own attendance
+        """GET /api/v1/attendance/me/: the Employee's own attendance
         history. Supports the same date_from/date_to/status filters as
         the admin list."""
         qs = self.filter_queryset(self.get_queryset().filter(employee__user_account=request.user))
@@ -161,7 +161,7 @@ class AttendanceViewSet(viewsets.ModelViewSet):
     def monthly_report(self, request):
         """GET /api/v1/attendance/report/monthly/?month=&year=&department=&employee=
         Per-employee totals for the month, built with ORM aggregation
-        (one query, not a loop) — this is the part of the design doc
+        (one query, not a loop); this is the part of the design doc
         Section 6 calls out as worth investing in for portfolio purposes.
         """
         now = timezone.localdate()

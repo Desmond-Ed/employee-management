@@ -51,7 +51,7 @@ Extends Django's `AbstractUser` with email as `USERNAME_FIELD`.
 - `department` (`ForeignKey(Department, null=True, SET_NULL, related_name="employees")`)
 - `designation` (`CharField(100, blank=True)`)
 - `date_of_joining` (`DateField`)
-- `salary` (`DecimalField(12, 2)`, `>= 0`) — seeds `Payroll.basic_salary` during batch generation
+- `salary` (`DecimalField(12, 2)`, `>= 0`): seeds `Payroll.basic_salary` during batch generation
 - `status` (`active` | `inactive`, default `active`)
 
 ### `attendance.Attendance`
@@ -161,9 +161,9 @@ stateDiagram-v2
 
 In addition to primary keys, foreign keys, and `unique_together` constraints, explicit B-tree indexes accelerate high-traffic filters and dashboard aggregations:
 
-- `notifications.Notification`: `(user, is_read)` (`notif_user_is_read_idx`) — unread badge count & inbox filtering
-- `attendance.Attendance`: `(date, status)` (`att_date_status_idx`) — daily KPIs & monthly reports
-- `leaves.Leave`: `(status, start_date)` (`leave_status_start_idx`) — pending queue & date-range queries
-- `payroll.PayrollPeriod`: `(status)` (`payroll_period_status_idx`) — finalized payroll filtering
-- `performance.PerformanceReview`: `(status)` (`perf_review_status_idx`) — submitted/acknowledged review queries
-- `audit.AuditLog`: `model_name`, `timestamp` — Admin audit trail filters & ordering
+- `notifications.Notification`: `(user, is_read)` (`notif_user_is_read_idx`), for unread badge count & inbox filtering
+- `attendance.Attendance`: `(date, status)` (`att_date_status_idx`), for daily KPIs & monthly reports
+- `leaves.Leave`: `(status, start_date)` (`leave_status_start_idx`), for pending queue & date-range queries
+- `payroll.PayrollPeriod`: `(status)` (`payroll_period_status_idx`), for finalized payroll filtering
+- `performance.PerformanceReview`: `(status)` (`perf_review_status_idx`), for submitted/acknowledged review queries
+- `audit.AuditLog`: `model_name`, `timestamp`, for Admin audit trail filters & ordering
