@@ -169,7 +169,13 @@ class Command(BaseCommand):
 
         leave_start = today + timedelta(days=14)
         leave_end = leave_start + timedelta(days=2)
-        if not Leave.objects.filter(employee=emp_staff, start_date=leave_start, end_date=leave_end).exists():
+        has_overlapping_leave = Leave.objects.filter(
+            employee=emp_staff,
+            status__in=[Leave.Status.PENDING, Leave.Status.APPROVED],
+            start_date__lte=leave_end,
+            end_date__gte=leave_start,
+        ).exists()
+        if not has_overlapping_leave:
             Leave.objects.create(
                 employee=emp_staff,
                 leave_type=Leave.LeaveType.PAID,

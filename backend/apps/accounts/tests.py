@@ -1,4 +1,5 @@
-from datetime import date
+from datetime import date, timedelta
+from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.core.management import call_command
@@ -399,6 +400,16 @@ class SeedEmsDataCommandTests(APITestCase):
             call_command("seed_ems_data")
 
         call_command("seed_ems_data", force=True)
+        self.assertEqual(Employee.objects.count(), 3)
+
+    def test_seed_ems_data_is_idempotent_across_consecutive_days(self):
+        day_one = date(2026, 12, 13)
+        day_two = day_one + timedelta(days=1)
+        target = "apps.accounts.management.commands.seed_ems_data.timezone.localdate"
+        with patch(target, return_value=day_one):
+            call_command("seed_ems_data", force=True)
+        with patch(target, return_value=day_two):
+            call_command("seed_ems_data", force=True)
         self.assertEqual(Employee.objects.count(), 3)
 
 
