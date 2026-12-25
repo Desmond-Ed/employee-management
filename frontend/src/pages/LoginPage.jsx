@@ -88,7 +88,8 @@ export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
-  const [serverStatus, setServerStatus] = useState("idle"); // "idle" | "waking" | "ready"
+  const [serverStatus, setServerStatus] = useState("idle"); // "idle" | "waking" | "ready" | "unreachable"
+  const [wakeAttempt, setWakeAttempt] = useState(0);
   const [error, setError] = useState(null);
   const { user, loading, login } = useAuth();
   const navigate = useNavigate();
@@ -107,23 +108,37 @@ export default function LoginPage() {
       if (!settled) setServerStatus("waking");
     }, 1500);
 
+    const abortTimer = setTimeout(() => {
+      if (!settled) {
+        settled = true;
+        controller.abort();
+        setServerStatus("unreachable");
+      }
+    }, 35000);
+
     fetch(healthUrl, { method: "GET", mode: "cors", signal: controller.signal })
       .then((res) => {
+        if (settled) return;
         settled = true;
         clearTimeout(slowTimer);
-        if (res.ok) setServerStatus("ready");
+        clearTimeout(abortTimer);
+        setServerStatus(res.ok ? "ready" : "unreachable");
       })
       .catch(() => {
+        if (settled) return;
         settled = true;
         clearTimeout(slowTimer);
+        clearTimeout(abortTimer);
+        setServerStatus("unreachable");
       });
 
     return () => {
       settled = true;
       clearTimeout(slowTimer);
+      clearTimeout(abortTimer);
       controller.abort();
     };
-  }, []);
+  }, [wakeAttempt]);
 
   // Track elapsed seconds while signing in so cold starts show explicit progress.
   useEffect(() => {
@@ -213,6 +228,19 @@ export default function LoginPage() {
               Waking server…
             </span>
           )}
+          {serverStatus === "unreachable" && (
+            <button
+              type="button"
+              onClick={() => {
+                setServerStatus("waking");
+                setWakeAttempt((n) => n + 1);
+              }}
+              className="inline-flex items-center gap-1.5 rounded-full border border-rose-200 bg-rose-50 px-2.5 py-1 text-[11px] font-medium text-rose-700 transition-colors hover:bg-rose-100"
+            >
+              <AlertCircle className="h-3 w-3" aria-hidden="true" />
+              API slow/offline · Retry
+            </button>
+          )}
         </div>
 
         <div className="max-w-md space-y-6">
@@ -282,6 +310,19 @@ export default function LoginPage() {
                   Ready
                 </span>
               )}
+              {serverStatus === "unreachable" && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setServerStatus("waking");
+                    setWakeAttempt((n) => n + 1);
+                  }}
+                  className="inline-flex items-center gap-1 rounded-full border border-rose-200 bg-rose-50 px-2 py-0.5 text-[11px] font-medium text-rose-700 hover:bg-rose-100"
+                >
+                  <AlertCircle className="h-3 w-3" aria-hidden="true" />
+                  Retry API
+                </button>
+              )}
             </div>
             <p className="text-xs leading-relaxed text-slate-600">
               Role-scoped HRIS for people directory, attendance, leave approvals, and payroll.
@@ -336,6 +377,7 @@ export default function LoginPage() {
                 </label>
                 <input
                   id="login-email"
+                  name="email"
                   className="form-input"
                   type="email"
                   autoComplete="email"
@@ -356,6 +398,7 @@ export default function LoginPage() {
                 <div className="relative">
                   <input
                     id="login-password"
+                    name="password"
                     className="form-input pr-10"
                     type={showPassword ? "text" : "password"}
                     autoComplete="current-password"

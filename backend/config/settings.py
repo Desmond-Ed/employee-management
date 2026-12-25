@@ -142,14 +142,18 @@ ASGI_APPLICATION = "config.asgi.application"
 # ---------------------------------------------------------------------------
 # Database
 # ---------------------------------------------------------------------------
+_default_db = dj_database_url.config(
+    default=os.environ.get(
+        "DATABASE_URL",
+        "postgres://ems_user:ems_password@localhost:5432/ems_db",
+    ),
+    conn_max_age=600,
+)
+if "postgresql" in _default_db.get("ENGINE", ""):
+    _default_db.setdefault("OPTIONS", {}).setdefault("connect_timeout", 10)
+
 DATABASES = {
-    "default": dj_database_url.config(
-        default=os.environ.get(
-            "DATABASE_URL",
-            "postgres://ems_user:ems_password@localhost:5432/ems_db",
-        ),
-        conn_max_age=600,
-    )
+    "default": _default_db,
 }
 
 # ---------------------------------------------------------------------------
