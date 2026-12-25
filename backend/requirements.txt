@@ -13,5 +13,5 @@ pytest==9.1.1
 python-dotenv==1.2.2
 redis==8.2.0
 reportlab==5.0.0
-ruff==0.16.2
+ruff==0.17.8
 whitenoise==6.12.0
